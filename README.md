@@ -1,0 +1,89 @@
+# Gen1Recomp + Voxel FRLG for Switch 2
+
+Local native port of Gummygamer's `dev` fork, with the separate Voxel FRLG
+0.3.2 mod. This builds LÖVE from source against **libounce and OunceVK**;
+it does not repackage the original Switch NRO. The exact source revisions
+are pinned in `prepare.py`. Nothing is pushed upstream.
+
+## Status
+
+The native AArch64 NRO builds and its linker map confirms libounce and
+OunceVK, with no original libnx or Switch EGL archive. Eight upstream
+host-side test suites pass (1,492 assertions), covering console input,
+display, imports, network gating and Gen 3 mod APIs. The generated Bend
+installer policy passes its four laws and all eight Boolean cases.
+
+**Console execution, audio, frame pacing and voxel rendering remain unverified.**
+The startup diagnostic exercises shader compilation, offscreen rendering,
+depth rejection and pixel readback, then compiles the real voxel shader.
+Those results are produced on hardware, not asserted from a successful build.
+A failed diagnostic is logged and the game's existing fallback remains in use.
+
+The user's LeafGreen US 1.1 ROM matches the engine's supported SHA-1
+`7862c67bdecbe21d1d69ce082ce34327e1c6ed5e`. It is staged separately from the
+game archive and is never committed. No existing saves are changed.
+
+## Build
+
+From the repository root, using the existing Switch 2 development image:
+
+```sh
+python3 ports/gen1recomp/prepare.py
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/ports/gen1recomp:/src" -w /src \
+  ns2-ounce-devkit:local bash build-runtime.sh
+python3 ports/gen1recomp/package.py \
+  --leafgreen-zip 'Pokemon - Leaf Green Version (U) (V1.1).zip'
+```
+
+Omit `--leafgreen-zip` to build without importing a new ROM. The ignored
+`dist/sd/` directory is a staging area; its existing files are retained.
+The runtime patch anchors relative paths to the NRO's directory and sends
+stdout/stderr to `switch2-runtime.log`. It retains NX platform detection,
+controller support, import inbox and the upstream gate against self-updating
+to an incompatible original Switch build. LuaJIT runs in interpreter mode,
+as in love-nx; no executable-memory/JIT assumptions are introduced.
+
+To regenerate and check the installer policy:
+
+```sh
+~/.bend/bin/bend ports/gen1recomp/PROOF.bend --verdict
+~/.bend/bin/bend ports/gen1recomp/Policy.bend -o ports/gen1recomp/policy.mjs
+```
+
+These laws concern the three input predicates of the write decision. They
+are not a proof of MTP, the filesystem, graphics driver or game correctness.
+
+## Install through Android
+
+```sh
+node ports/gen1recomp/install.mjs \
+  '/run/user/1000/gvfs/mtp:host=SAMSUNG_SAMSUNG_Android_RX8R30BF6SZ/Cartão SD'
+```
+
+The installer checks all source hashes first, copies to `.uploading` files,
+reads them back, publishes them, and checks the published hashes. Identical
+existing files are skipped. Different existing files and interrupted upload
+files cause a stop rather than replacement. It writes only these paths:
+
+```
+switch/gen1recomp/gen1recomp.nro
+switch/gen1recomp/game.love
+switch/gen1recomp/pokemon-love2d/imports/leafgreen-1.1.gba
+```
+
+Once the phone has safely unmounted the card, insert it in the console and
+open **Gen1Recomp Switch 2** from hbmenu. Select **LeafGreen** and **Scan again**
+if it has not detected the ROM automatically. Allow the first import to finish.
+The mod is bundled; enable **Voxel Overworld (FireRed / LeafGreen)** in MODS
+if disabled, then use **OPTIONS → EXTRAS → VOXEL** and **TIME** in game.
+The mod defaults and existing option choices are preserved.
+
+For problems, retrieve `switch/gen1recomp/switch2-runtime.log` before another
+launch replaces it. No SmileBASIC bootstrap change is required.
+
+Upstream sources and licenses:
+- https://github.com/Gummygamer/gen1recomp (LICENSE.MD)
+- https://github.com/Gummygamer/gen1recomp-voxel-frlg (LICENSE)
+- https://github.com/retronx-team/love-nx (repo/love/license.txt and bundled libraries)
+- https://github.com/ouncebrew/ounce-devkit

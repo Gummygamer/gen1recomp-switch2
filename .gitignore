@@ -1,0 +1,7 @@
+/love-nx/
+/game/
+/voxel/
+/build/
+/dist/
+*.log
+__pycache__/
