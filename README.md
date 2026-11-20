@@ -58,11 +58,12 @@ are not a proof of MTP, the filesystem, graphics driver or game correctness.
 
 ```sh
 node ports/gen1recomp/install.mjs \
-  '/run/user/1000/gvfs/mtp:host=SAMSUNG_SAMSUNG_Android_RX8R30BF6SZ/Cartão SD'
+  'mtp://SAMSUNG_SAMSUNG_Android_RX8R30BF6SZ/Cartão SD'
 ```
 
 The installer checks all source hashes first, copies to `.uploading` files,
-reads them back, publishes them, and checks the published hashes. Identical
+reads them back, then renames them to publish and checks their presence.
+It uses bounded direct MTP operations to avoid GVFS/FUSE reads hanging after a rename. Identical
 existing files are skipped. Different existing files and interrupted upload
 files cause a stop rather than replacement. It writes only these paths:
 
