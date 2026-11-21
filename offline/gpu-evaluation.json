@@ -1,0 +1,48 @@
+{
+  "backend": "Vulkan1 / NVIDIA GeForce RTX 3060 Laptop GPU",
+  "model": "publisher BK-SDM-Tiny FP16 baseline",
+  "seed": 42,
+  "steps": 25,
+  "dimensions": [
+    512,
+    512
+  ],
+  "tests": [
+    {
+      "subject": "bird",
+      "flash_attention": "off",
+      "elapsed": "0:20.40",
+      "visual_result": "coherent bird"
+    },
+    {
+      "subject": "bird",
+      "flash_attention": "on",
+      "elapsed": "0:20.12",
+      "visual_result": "coherent bird"
+    },
+    {
+      "subject": "rowlet",
+      "flash_attention": "off",
+      "elapsed": "0:06.72",
+      "visual_result": "unwanted multi-character grid; unusable as paired battle sprites"
+    },
+    {
+      "subject": "rowlet",
+      "flash_attention": "on",
+      "elapsed": "0:04.28",
+      "visual_result": "unwanted multi-character grid; unusable as paired battle sprites"
+    }
+  ],
+  "short_prompt_result": "Removed grid but produced one glossy owl-like object, not a front/back sprite pair.",
+  "conclusion": "GPU acceleration works on laptop. Both attention settings succeed on simple bird and fail on requested sheet composition. Do not attribute sprite failure solely to quantization or flash attention.",
+  "other_candidate": {
+    "repository": "mnabeel12/bk-sdm-finetuned-pokemon",
+    "revision": "c798793d06406a0d599bc07c211016fbd30b273f",
+    "files": [
+      ".gitattributes"
+    ],
+    "conclusion": "No downloadable weights; cannot evaluate this apparent Pokemon fine-tune."
+  },
+  "console_gpu_tested": false,
+  "approved_for_install": false
+}
