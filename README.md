@@ -77,7 +77,9 @@ Once the phone has safely unmounted the card, insert it in the console and
 open **Gen1Recomp Switch 2** from hbmenu. Select **LeafGreen** and **Scan again**
 if it has not detected the ROM automatically. Allow the first import to finish.
 The mod is bundled; enable **Voxel Overworld (FireRed / LeafGreen)** in MODS
-if disabled, then use **OPTIONS → EXTRAS → VOXEL** and **TIME** in game.
+if disabled, then scroll down the main **OPTIONS** list to **VOXEL** and set
+it to **35**. **TIME** is also on the main list; **TILT** is inside **EXTRAS**
+and should be off. Enabling the mod alone leaves the voxel level at OFF.
 The mod defaults and existing option choices are preserved.
 
 For problems, retrieve `switch/gen1recomp/switch2-runtime.log` before another

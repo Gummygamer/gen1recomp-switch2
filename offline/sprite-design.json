@@ -1,0 +1,66 @@
+{
+  "status": "Research specification; not yet wired into the game or hardware-validated",
+  "offline_only": true,
+  "procedural_sprite_fallback": false,
+  "on_generation_failure": "Return an explicit error; preserve existing creature and sprites; do not publish a partial creature.",
+  "dimensions": {
+    "candidate_generation_sheet": [
+      512,
+      512
+    ],
+    "converter_master_each_view": [
+      112,
+      112
+    ],
+    "leafgreen_battle_each_view": [
+      64,
+      64
+    ]
+  },
+  "primary_candidate": {
+    "id": "nota-ai/bk-sdm-tiny",
+    "url": "https://huggingface.co/nota-ai/bk-sdm-tiny",
+    "parameters_total_approx": 500000000,
+    "parameters_unet_approx": 330000000,
+    "status": "Evaluate quality, quantization, peak memory and native runtime before selecting."
+  },
+  "other_candidates": [
+    {
+      "id": "segmind/tiny-sd",
+      "url": "https://huggingface.co/segmind/tiny-sd",
+      "note": "512px training; general-purpose model, not sprite-specialized."
+    },
+    {
+      "id": "mnabeel12/bk-sdm-finetuned-pokemon",
+      "url": "https://huggingface.co/mnabeel12/bk-sdm-finetuned-pokemon",
+      "note": "No model card. Inspect architecture, provenance, license and sample quality before use."
+    },
+    {
+      "id": "lambda/sd-pokemon-diffusers",
+      "url": "https://huggingface.co/lambda/sd-pokemon-diffusers",
+      "note": "Pokemon fine-tune to compare visual quality; not established as the smallest option."
+    }
+  ],
+  "runtime_candidate": "https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/distilled_sd.md",
+  "regional_design": {
+    "selection": "Choose a curated species introduced after Generation 1, supplying its name, generation and explicit visual traits. Do not rely on a tiny model knowing the species name.",
+    "identity": "Store base_species and region=Kanto separately from the engine species slot and display name. Preserve existing save identities.",
+    "text_prompt": "Design a Kanto regional form of {base_species}. Preserve these recognizable traits: {base_traits}. Adapt it to {kanto_habitat}. Choose one ecological adaptation and at most two bold visual changes. Describe consistent anatomy, palette, markings and front/rear features. It is a regional form of the named species, not an unrelated monster.",
+    "image_prompt": "Pixel-art battle sprite sheet of a Kanto regional {base_species}: {base_traits}; {regional_changes}. Two views of the same creature, front three-quarter on the left, rear on the right. Same anatomy, palette and markings. Strong recognizable silhouette, bold pixel clusters, dark outline, restrained color palette, readable at 64x64 per view. Full body inside each panel, wide empty gutter and margins, plain white background. No text, labels, scenery, ground shadow or extra creatures.",
+    "example": {
+      "base_species": "Rowlet",
+      "base_traits": "small round owl, large facial disk, short wings, leaf bow tie",
+      "kanto_habitat": "Viridian Forest",
+      "regional_changes": "oak-leaf bow tie and moss-green wing tips; retain the round owl silhouette"
+    }
+  },
+  "acceptance": [
+    "Evaluate both views at actual 64x64 size, not only the generated preview.",
+    "Check recognizability, shared anatomy and palette, clear outlines, no clipping and successful transparent-background conversion.",
+    "Use one design record for both views; the same seed alone cannot guarantee consistency.",
+    "Benchmark native inference with the game loaded; model file size is not peak RAM.",
+    "Cache successful generated pairs and unload image model before text inference when needed.",
+    "No network calls or procedural fallback when models are unavailable.",
+    "Bend laws may assert publish/failure gates and bounds, not artistic quality or hardware correctness."
+  ]
+}
