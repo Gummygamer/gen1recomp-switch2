@@ -5,3 +5,7 @@
 /dist/
 *.log
 __pycache__/
+/llama/
+/fakemon/
+/npc-chat/
+/models/

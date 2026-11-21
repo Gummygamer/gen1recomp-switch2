@@ -1,0 +1,10 @@
+{
+  "status": "Evaluation candidate; not approved for installation",
+  "repository": "Sashkanik13/bk-sdm-tiny-text2img-gguf",
+  "revision": "5481223e91849c54042bb3a10d6567e127f0a858",
+  "file": "model_q4_0.gguf",
+  "bytes": 685921632,
+  "sha256": "63c37ad4560a340467ecfdca5bf3d04026932ac75c2eaa7969802cc6b3c4f5be",
+  "local_file": "bk-sdm-tiny-q4_0.gguf",
+  "limitations": "No model card supplied by quantizer. Inference compatibility, quality and console performance are unverified. This is a general image model, not a sprite-trained model."
+}

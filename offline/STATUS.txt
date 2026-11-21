@@ -10,7 +10,8 @@ model, then returns RGB bytes to the worker. It exposes ready/generate.
 No HTTP client or procedural image generator is used by this module.
 The expected model is a converted compatible single-file checkpoint at:
 sdmc:/switch/gen1recomp/models/regional-sprites.safetensors
-A model file has NOT yet been selected, downloaded or packaged.
+An evaluation-only GGUF candidate is pinned in model-candidate.json.
+It is not yet approved, installed or wired into the native default path.
 
 native_backend.lua feeds the image through the existing sprite converter.
 regional_sprites.lua validates both views using the Bend-derived gate.
@@ -22,13 +23,16 @@ register-native.patch and link-runtime.cmake provide optional LOVE linkage.
 Registration and optional CMake patches are applied to the source checkout.
 The existing installable dist/gen1recomp.nro remains unchanged.
 A first full link exposed a toolchain C/C++ object-name collision in GGML.
-object-names.cmake preserves suffixes; the corrected build is in progress.
+object-names.cmake preserves suffixes; the corrected full link succeeded.
+Experimental NRO SHA-256:
+9ad91f10343fc0c9e17a5e9594a8139b25a98b16400f1bfe19bd983487204b26
 build-linked.sh produces a separate experimental NRO only after linking succeeds.
 Compatibility headers make unsupported dynamic loading/mmap fail explicitly;
 CPU backends must be statically linked and enable_mmap must remain false.
 
 Verified: native bridge cross-compilation, registration patch applicability,
 Bend proof verdict, Lua conversion/error propagation tests.
-Not verified: complete engine linking, actual inference, peak console memory,
+Verified additionally: full native link and bridge/CPU/inference symbols.
+Not verified: actual inference, peak console memory,
 performance, visual quality, model identity/checksum, save publication or UI.
 Do not install this as a finished game update.
