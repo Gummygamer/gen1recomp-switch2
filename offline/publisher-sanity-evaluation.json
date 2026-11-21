@@ -1,0 +1,13 @@
+{
+  "model": "publisher FP16 baseline",
+  "prompt": "a tropical bird sitting on a branch of a tree",
+  "seed": 42,
+  "steps": 25,
+  "cpu_threads": 2,
+  "flash_attention": "off",
+  "wall_seconds": 821.35,
+  "maximum_rss_kib": 2837552,
+  "visual_result": "Coherent colorful bird perched on a branch. Basic image generation works with these settings.",
+  "limits": "Prompt, step count and attention setting differ from failed sprite runs. This does not isolate the cause or approve sprite quality.",
+  "next_test": "GPU matrix: bird and regional-sprite prompts, flash attention off/on, fixed seed and 25 steps."
+}
