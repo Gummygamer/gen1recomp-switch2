@@ -1,0 +1,30 @@
+Native image inference implementation checkpoint
+
+Pinned engine: leejet/stable-diffusion.cpp
+532d2c15c430a785a712b2d94281f04e733008a4
+Pinned GGML submodule: eeda9ec48fc84a3df0bb9dcc19ae9053075a2539
+
+native_image.cpp is a LuaJIT C module for the pinned engine's C API.
+It loads a local model, generates one 512x512 RGB image on CPU, frees the
+model, then returns RGB bytes to the worker. It exposes ready/generate.
+No HTTP client or procedural image generator is used by this module.
+The expected model is a converted compatible single-file checkpoint at:
+sdmc:/switch/gen1recomp/models/regional-sprites.safetensors
+A model file has NOT yet been selected, downloaded or packaged.
+
+native_backend.lua feeds the image through the existing sprite converter.
+regional_sprites.lua validates both views using the Bend-derived gate.
+The Lua module paths currently assume the offline directory is on package.path.
+These files are NOT yet copied into game.love or connected to mod UI/worker.
+
+build-native.sh cross-builds the engine and bridge in the devkit container.
+register-native.patch and link-runtime.cmake provide optional LOVE linkage.
+Neither is applied to the working game runtime yet.
+Compatibility headers make unsupported dynamic loading/mmap fail explicitly;
+CPU backends must be statically linked and enable_mmap must remain false.
+
+Verified: native bridge cross-compilation, registration patch applicability,
+Bend proof verdict, Lua conversion/error propagation tests.
+Not verified: complete engine linking, actual inference, peak console memory,
+performance, visual quality, model identity/checksum, save publication or UI.
+Do not install this as a finished game update.

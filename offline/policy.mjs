@@ -180,14 +180,6 @@ function io_eff(k, run) {
 // Program
 // =======
 
-function $begin(_ready_0, _selected_0) {
-  return $Bool_and(_ready_0, _selected_0);
-}
-
-function $chunk(_active_0, _expected_0, _bounded_0) {
-  return $Bool_and(_active_0, $$Bool_and(_expected_0, _bounded_0));
-}
-
 function $publish(_model_0, _front_0, _back_0) {
   return $Bool_and(_model_0, $$Bool_and(_front_0, _back_0));
 }
@@ -201,7 +193,5 @@ function $Bool_and(_a_0, _b_0) {
 }
 
 const $$Bool_and = $Bool_and;export default {
-  "begin": run_lib((a0,a1) => run_loop($begin(a0,a1)), 2),
-  "chunk": run_lib((a0,a1,a2) => run_loop($chunk(a0,a1,a2)), 3),
   "publish": run_lib((a0,a1,a2) => run_loop($publish(a0,a1,a2)), 3),
 };

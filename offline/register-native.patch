@@ -1,0 +1,13 @@
+--- a/repo/love/src/modules/love/love.cpp
++++ b/repo/love/src/modules/love/love.cpp
+@@ -166,7 +166,10 @@
+ 	extern int luaopen_love_boot(lua_State*);
+ }
+ 
++extern "C" int luaopen_ns2image(lua_State *);
++
+ static const luaL_Reg modules[] = {
++	{ "ns2image", luaopen_ns2image },
+ #if defined(LOVE_ENABLE_AUDIO)
+ 	{ "love.audio", luaopen_love_audio },
+ #endif
