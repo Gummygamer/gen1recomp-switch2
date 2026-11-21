@@ -6,6 +6,7 @@ extern "C" {
 #include <lauxlib.h>
 }
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <memory>
@@ -19,7 +20,7 @@ static int ready(lua_State *L) {
 static int generate(lua_State *L) {
  size_t length=0; const char *prompt=luaL_checklstring(L,1,&length);
  lua_Number seed=luaL_checknumber(L,2);
- if(length==0 || length>2048 || std::strlen(prompt)!=length || seed<0 || seed>2147483647 || seed!=(int64_t)seed) {
+ if(length==0 || length>2048 || std::strlen(prompt)!=length || !std::isfinite(seed) || seed<0 || seed>2147483647 || seed!=(int64_t)seed) {
   lua_pushnil(L);lua_pushliteral(L,"Invalid image prompt or seed");return 2;
  }
  std::string pixels,error;
