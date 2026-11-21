@@ -7,6 +7,7 @@ source_dir="${1:?Pass stable-diffusion.cpp source directory}"
 expected=532d2c15c430a785a712b2d94281f04e733008a4
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$expected" ]]
 aarch64-none-elf-cmake -S "$source_dir" -B ../build/image \
+ -DCMAKE_USER_MAKE_RULES_OVERRIDE="$PWD/object-names.cmake" \
  -DSD_BUILD_EXAMPLES=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF \
  -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a \
  -DGGML_BACKEND_DL=OFF -DCMAKE_CXX_FLAGS="-I$PWD/compat"

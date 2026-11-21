@@ -8,6 +8,7 @@ extern "C" {
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <sys/stat.h>
 static std::mutex inference;
@@ -22,11 +23,12 @@ static int generate(lua_State *L) {
   lua_pushnil(L);lua_pushliteral(L,"Invalid image prompt or seed");return 2;
  }
  std::string pixels,error;
- {
+ try {
   std::unique_lock<std::mutex> lock(inference,std::try_to_lock);
   if(!lock.owns_lock()) error="Image inference busy";
   else {
    sd_ctx_opt_t *load=sd_ctx_opt_create(); sd_img_gen_opt_t *gen=sd_img_gen_opt_create();
+   std::unique_ptr<sd_opt_t,decltype(&sd_opt_free)> load_owner(load,sd_opt_free), gen_owner(gen,sd_opt_free);
    sd_ctx_t *ctx=nullptr; sd_result_t *result=nullptr;
    bool ok=load && gen;
    if(ok) ok=sd_opt_set_string(load,"model_path",model_path)==SD_STATUS_OK &&
@@ -38,7 +40,9 @@ static int generate(lua_State *L) {
     sd_opt_set_int(gen,"height",512)==SD_STATUS_OK &&
     sd_opt_set_int(gen,"seed",(int64_t)seed)==SD_STATUS_OK;
    if(ok) ok=sd_ctx_create(load,&ctx)==SD_STATUS_OK;
+   std::unique_ptr<sd_ctx_t,decltype(&sd_ctx_free)> ctx_owner(ctx,sd_ctx_free);
    if(ok) ok=sd_generate_image(ctx,gen,&result)==SD_STATUS_OK;
+   std::unique_ptr<sd_result_t,decltype(&sd_result_free)> result_owner(result,sd_result_free);
    if(ok && sd_result_get_image_count(result)==1) {
     const sd_tensor_t *t=sd_result_get_image(result,0);
     if(t && sd_tensor_type(t)==SD_TENSOR_U8 && sd_tensor_rank(t)==3 &&
@@ -46,9 +50,10 @@ static int generate(lua_State *L) {
        sd_tensor_byte_size(t)==512*512*3) pixels.assign((const char*)sd_tensor_data(t),512*512*3);
     else error="Unexpected image tensor dimensions";
    } else { const char *detail=sd_get_last_error(); error=detail ? detail : "Local inference failed"; }
-   sd_result_free(result);sd_ctx_free(ctx);sd_opt_free(gen);sd_opt_free(load);
+
   }
  }
+ catch (...) { lua_pushnil(L);lua_pushliteral(L,"Local image inference exception");return 2; }
  // Do not call Lua while owning the lock/native handles: Lua may longjmp.
  if(pixels.empty()){lua_pushnil(L);lua_pushstring(L,error.empty()?"Local image generation failed":error.c_str());return 2;}
  lua_pushlstring(L,pixels.data(),pixels.size());return 1;

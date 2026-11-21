@@ -19,7 +19,11 @@ These files are NOT yet copied into game.love or connected to mod UI/worker.
 
 build-native.sh cross-builds the engine and bridge in the devkit container.
 register-native.patch and link-runtime.cmake provide optional LOVE linkage.
-Neither is applied to the working game runtime yet.
+Registration and optional CMake patches are applied to the source checkout.
+The existing installable dist/gen1recomp.nro remains unchanged.
+A first full link exposed a toolchain C/C++ object-name collision in GGML.
+object-names.cmake preserves suffixes; the corrected build is in progress.
+build-linked.sh produces a separate experimental NRO only after linking succeeds.
 Compatibility headers make unsupported dynamic loading/mmap fail explicitly;
 CPU backends must be statically linked and enable_mmap must remain false.
 
