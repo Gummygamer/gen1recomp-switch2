@@ -1,0 +1,18 @@
+{
+  "status": "Rejected for installation",
+  "base_checkpoint_sha256": "63c37ad4560a340467ecfdca5bf3d04026932ac75c2eaa7969802cc6b3c4f5be",
+  "decoder_repository": "nota-ai/bk-sdm-tiny",
+  "decoder_revision": "0364108e53b7f7f4d2585e817a0b7a83dc261cfa",
+  "decoder_sha256": "4fbcf0ebe55a0984f5a5e00d8c4521d52359af7229bb4d81890039d2aa16dd7c",
+  "seed": 42,
+  "steps": 20,
+  "threads": 2,
+  "wall_seconds": 397.27,
+  "maximum_rss_kib": 2472464,
+  "inference_exit_code": 0,
+  "pixels_identical_to_quantized_test": false,
+  "visual_result": "Same unusable composition: orange background and a single green shape; no paired owl sprites.",
+  "converter_accepted": false,
+  "converter_error": "Foreground remained 100% across background threshold attempts.",
+  "conclusion": "Replacing only the decoder did not fix the observed failure. Full FP16 baseline remains necessary; no blanket claim about the model family."
+}
