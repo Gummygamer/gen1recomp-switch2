@@ -1,0 +1,20 @@
+{
+  "checkpoint_sha256": "63c37ad4560a340467ecfdca5bf3d04026932ac75c2eaa7969802cc6b3c4f5be",
+  "engine_commit": "532d2c15c430a785a712b2d94281f04e733008a4",
+  "platform": "Linux laptop CPU, 2 threads; NOT Switch 2",
+  "seed": 42,
+  "steps": 20,
+  "dimensions": [
+    512,
+    512
+  ],
+  "wall_seconds": 376.18,
+  "maximum_rss_kib": 2477468,
+  "inference_exit_code": 0,
+  "visual_result": "Noisy orange background and a single green shape; no usable paired regional owl sprites.",
+  "converter_accepted": false,
+  "converter_error": "front view: background removal left an unreasonable foreground area (100% of the view stayed foreground at every threshold up to 0.48)",
+  "approved_for_install": false,
+  "interpretation": "This checkpoint/runtime/settings combination failed. A known-good unquantized baseline is needed to distinguish compatibility/quantization from model capability.",
+  "artifact": "../dist/image-evaluation/rowlet.png"
+}

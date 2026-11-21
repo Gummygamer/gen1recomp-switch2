@@ -13,3 +13,17 @@ assert(not m.generate(s,backend,1))
 s.generation=1
 assert(not m.prompt(s))
 print('Regional prompt and failure-path tests passed')
+s.generation=7
+backend.generate=function()return pair end
+for i=1,112 do pair.back[i]=string.rep('00',112) end
+assert(not m.generate(s,backend,1),'transparent back must fail')
+for i=1,112 do pair.back[i]=string.rep('ff',112) end
+assert(not m.generate(s,backend,1),'invalid palette must fail')
+for i=1,112 do pair.back[i]=string.rep('02',112) end
+pair.backWidth=64
+assert(not m.generate(s,backend,1),'wrong master dimensions must fail')
+pair.backWidth=112
+assert(m.generate(s,backend,1),'complete model-generated pair must pass')
+assert(not m.generate(s,backend,-1),'negative seed must fail')
+assert(not m.generate(s,backend,0/0),'NaN seed must fail')
+print('Transparent, malformed, dimension and seed rejection passed')

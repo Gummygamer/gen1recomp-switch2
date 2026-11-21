@@ -10,7 +10,9 @@ model, then returns RGB bytes to the worker. It exposes ready/generate.
 No HTTP client or procedural image generator is used by this module.
 The expected model is a converted compatible single-file checkpoint at:
 sdmc:/switch/gen1recomp/models/regional-sprites.safetensors
-An evaluation-only GGUF candidate is pinned in model-candidate.json.
+The GGUF candidate pinned in model-candidate.json failed evaluation.
+See model-evaluation.json: inference ran, but visual output was unusable
+and the actual converter rejected it. Do not install this checkpoint.
 It is not yet approved, installed or wired into the native default path.
 
 native_backend.lua feeds the image through the existing sprite converter.
