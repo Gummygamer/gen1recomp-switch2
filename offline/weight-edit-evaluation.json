@@ -1,0 +1,76 @@
+{
+  "sources": [
+    "https://rikiyat.github.io/blog/weight-space-programming/",
+    "https://arxiv.org/html/2611.25476v1"
+  ],
+  "method": "Hypothesis-driven gradient-free weight ablation, not a reproduction of WeightCode or a new learned capability. Zero 72 text-encoder LoRA up matrices; preserve all other tensor bytes.",
+  "hypothesis": "Text encoder delta may interfere with pose instructions.",
+  "settings": {
+    "clip_skip": 2,
+    "steps": 25,
+    "resolution": [
+      512,
+      512
+    ],
+    "seeds": [
+      42,
+      123
+    ],
+    "strength": 0.9,
+    "back_tag": "backside",
+    "backend": "Vulkan1"
+  },
+  "runs": [
+    {
+      "name": "no-text-encoder-123-back",
+      "exit_code": 0
+    },
+    {
+      "name": "no-text-encoder-123-front",
+      "exit_code": 0
+    },
+    {
+      "name": "no-text-encoder-42-back",
+      "exit_code": 0
+    },
+    {
+      "name": "no-text-encoder-42-front",
+      "exit_code": 0
+    },
+    {
+      "name": "original-123-back",
+      "exit_code": 0
+    },
+    {
+      "name": "original-123-front",
+      "exit_code": 0
+    },
+    {
+      "name": "original-42-back",
+      "exit_code": 0
+    },
+    {
+      "name": "original-42-front",
+      "exit_code": 0
+    }
+  ],
+  "edit": {
+    "source_sha256": "df8494a9ff9ae96b53ecbcd327aa14626c59d3f573423892a650f9f6c21ab418",
+    "output_sha256": "77d70825a5d32cf1aa88b346f6fc494120ce8b83af11f5e1ef9c686457616891",
+    "zeroed_up_matrices": 72,
+    "other_tensors_byte_identical": true
+  },
+  "visual_assessment": {
+    "original": "Both seeds show rear-oriented brown owl bodies. Fronts more closely preserve Rowlet traits. Cross-view silhouette/palette details still differ.",
+    "edited": "Green crests and green bodies replace original traits; front/back anatomy and palette remain inconsistent.",
+    "decision": "Reject text-encoder ablation; retain original weights."
+  },
+  "limitations": [
+    "Qualitative inspection of two seeds for one species, not a general benchmark.",
+    "512px is below 768px training resolution.",
+    "Corrected controls change both clip skip and pose tags relative to earlier tests; their individual effects are not isolated.",
+    "No Kanto regional redesign or console inference validated.",
+    "No claim that WSP generally cannot solve the task."
+  ],
+  "approved_for_install": false
+}

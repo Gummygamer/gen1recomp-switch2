@@ -1,0 +1,79 @@
+{
+  "ss_clip_skip": "2",
+  "ss_resolution": "(768, 768)",
+  "ss_sd_model_name": "runwayml/stable-diffusion-v1-5",
+  "ss_num_train_images": "107944",
+  "datasets": {
+    "1_gen1-back sprite": {
+      "n_repeats": 1,
+      "img_count": 152
+    },
+    "20_gen4 sprite": {
+      "n_repeats": 20,
+      "img_count": 653
+    },
+    "2_gen1 sprite": {
+      "n_repeats": 2,
+      "img_count": 153
+    },
+    "2_gen2 sprite": {
+      "n_repeats": 2,
+      "img_count": 253
+    },
+    "5_gen4-back sprite": {
+      "n_repeats": 5,
+      "img_count": 642
+    },
+    "8_gen5-back sprite": {
+      "n_repeats": 8,
+      "img_count": 1626
+    },
+    "1_gen2-back sprite": {
+      "n_repeats": 1,
+      "img_count": 252
+    },
+    "5_gen3-back sprite": {
+      "n_repeats": 5,
+      "img_count": 394
+    },
+    "20_gen3 sprite": {
+      "n_repeats": 20,
+      "img_count": 394
+    },
+    "40_gen5 sprite": {
+      "n_repeats": 40,
+      "img_count": 1690
+    }
+  },
+  "pose_tag_counts": {
+    "1_gen1-back sprite": {
+      "backside": 152
+    },
+    "20_gen4 sprite": {},
+    "2_gen1 sprite": {},
+    "2_gen2 sprite": {},
+    "5_gen4-back sprite": {
+      "backside": 640
+    },
+    "8_gen5-back sprite": {
+      "gen5": 1430,
+      "backside": 1430,
+      "rowlet": 1
+    },
+    "1_gen2-back sprite": {
+      "backside": 252
+    },
+    "5_gen3-back sprite": {
+      "gen3": 393,
+      "backside": 393
+    },
+    "20_gen3 sprite": {
+      "gen3": 393
+    },
+    "40_gen5 sprite": {
+      "gen5": 1495,
+      "rowlet": 1
+    }
+  },
+  "interpretation": "Embedded training metadata documents back-sprite examples, not paired-view consistency. Image count can include repeats. 512px evaluation is below the 768px training resolution."
+}

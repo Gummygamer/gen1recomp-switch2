@@ -7,6 +7,6 @@
   "status": "GPU-tested: sprite style improves, paired identity consistency failed",
   "replaces": "Unavailable RAYTRAC3R LoRA; this is a different model",
   "recommended_base": "Lykon/DreamShaper according to model card",
-  "front_back_consistency": "Unverified; do not assume training includes backs",
+  "front_back_consistency": "Embedded training metadata includes back sprites tagged backside. Paired identity remains unverified.",
   "card": "https://huggingface.co/inmortalkaktus/pokemon-sprite-pixelart-768"
 }
