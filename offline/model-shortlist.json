@@ -1,0 +1,45 @@
+{
+  "compact_candidate": {
+    "repository": "WEIEE/pokemon-diffusion",
+    "revision": "69194f6595527aec37e5a44ca92d6bd81ec61183",
+    "checkpoint": "experiments/exp09_stage1_pokemonALLcentered_xattn48/checkpoints/ckpt_ep300.pt",
+    "sha256": "81c9d4a6c0edaa51347070fb6b6c0bd6224e1af787e51c9d2c287e7b8017d726",
+    "bytes": 136223919,
+    "denoiser_parameters_approx": 34000000,
+    "text_encoder_extra": "CLIP ViT-B-32 laion2b_s34b_b79k; not included in denoiser parameter count",
+    "resolution": [
+      96,
+      96
+    ],
+    "code": "https://github.com/weiee666/Pokemon_Combination",
+    "code_commit": "00230ea9d5eece6b1cc3e740c0da2854daa78c4e",
+    "verified": "Downloaded checkpoint hash; inspected author-saved notebook examples and inference/data collector code. No local inference yet.",
+    "limitations": [
+      "Dataset explicitly excludes /back/ sprites; not a complete front/back solution.",
+      "Custom UNet/DDPM requires native inference implementation, not a stable-diffusion.cpp checkpoint swap.",
+      "Reference sampler uses 1000 steps; speed must be measured, not inferred from model size.",
+      "Regional-form prompt adherence and 64x64 readability need tests."
+    ]
+  },
+  "paired_view_candidate": {
+    "name": "RAYTRAC3R Pokemon Sprite LoRA for Pony Diffusion",
+    "source": "https://tensor.art/models/625001519470779283",
+    "recommended_base": "AstraliteHeart/pony-diffusion-v3 (SD 1.5 family)",
+    "triggers": [
+      "pokemon",
+      "frontsprite",
+      "backsprite"
+    ],
+    "training_evidence": "Author lists Gen 5 front sprites and HGSS back sprites.",
+    "limitations": [
+      "Requires full compatible base; LoRA size alone does not describe total memory.",
+      "Weight download and local quality not verified yet.",
+      "Independent view generation may not preserve identity; test paired consistency."
+    ]
+  },
+  "rejected_name_match": {
+    "name": "sjdata/Pokesprite",
+    "reason": "Human trainer walk-animation grids, not monster battle sprites."
+  },
+  "conclusion": "No fully validated end-to-end replacement yet. Prefer testing explicitly front/back-trained sprite LoRA for completeness; retain exp09 as compact front-sprite research candidate."
+}
