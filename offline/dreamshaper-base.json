@@ -1,0 +1,8 @@
+{
+  "repository": "Lykon/DreamShaper",
+  "revision": "228d79cb20811466f5c5710aa91f05dabd0b8a14",
+  "file": "DreamShaper_8_pruned.safetensors",
+  "bytes": 2132625894,
+  "sha256": "879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd",
+  "status": "Verified downloaded checkpoint; evaluation pending"
+}

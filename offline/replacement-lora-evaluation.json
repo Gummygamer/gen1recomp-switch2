@@ -1,0 +1,45 @@
+{
+  "base": "DreamShaper_8_pruned.safetensors",
+  "lora": "pksp768_V2-1.safetensors",
+  "backend": "Vulkan1 NVIDIA RTX 3060 Laptop GPU",
+  "steps": 25,
+  "seed": 42,
+  "clip_skip": 1,
+  "resolution": [
+    512,
+    512
+  ],
+  "runs": [
+    {
+      "name": "rowlet-front-0",
+      "exit_code": 0,
+      "wall_time": "0:25.31"
+    },
+    {
+      "name": "rowlet-back-0",
+      "exit_code": 0,
+      "wall_time": "0:11.12"
+    },
+    {
+      "name": "rowlet-front-0.9",
+      "exit_code": 0,
+      "wall_time": "0:12.82"
+    },
+    {
+      "name": "rowlet-back-0.9",
+      "exit_code": 0,
+      "wall_time": "0:11.89"
+    }
+  ],
+  "lora_application": "216 text encoder tensors plus 576 denoiser tensors applied; 792 total.",
+  "visual_findings": {
+    "control_front": "Recognizable owl, with unwanted dark circular backdrop.",
+    "control_back": "Still faces forward.",
+    "lora_front": "Clean pixel-style owl on white; regional identity details not reliably followed.",
+    "lora_back": "Different colors/anatomy; not a coherent match to front.",
+    "explicit_rear_followup": "More rear-oriented silhouette, but palette and anatomy still inconsistent."
+  },
+  "approved_for_install": false,
+  "next_requirement": "Reference-conditioned generation or jointly trained paired views, followed by identity/pose verification. Do not accept independent outputs just because both are valid images.",
+  "harness_note": "All four inference commands exited zero. Outer initial shell exited 2 after completion because its script was edited while running. Current saved script passes bash -n; do not edit scripts during execution."
+}

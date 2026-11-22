@@ -4,7 +4,7 @@
   "file": "pksp768_V2-1.safetensors",
   "sha256": "df8494a9ff9ae96b53ecbcd327aa14626c59d3f573423892a650f9f6c21ab418",
   "bytes": 76017656,
-  "status": "Downloaded and verified; not inference-tested",
+  "status": "GPU-tested: sprite style improves, paired identity consistency failed",
   "replaces": "Unavailable RAYTRAC3R LoRA; this is a different model",
   "recommended_base": "Lykon/DreamShaper according to model card",
   "front_back_consistency": "Unverified; do not assume training includes backs",
