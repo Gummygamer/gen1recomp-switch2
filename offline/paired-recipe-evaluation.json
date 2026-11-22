@@ -1,0 +1,8 @@
+{
+  "recipe": "DreamShaper8 + pksp768_V2-1 0.9, 768px, clip skip1, DPM++2M Karras, CFG7, seed42, flash attention on",
+  "shared_traits_back": "Forward-facing result; rejected despite converter success.",
+  "pose_specific_back": "Removing face/bow traits and negatively prompting face/eyes/beak yields rear orientation, but adds cream shoulder band and changes body anatomy.",
+  "converter": "Existing converter accepted the two independently generated views; this is structural validation only.",
+  "approved_for_install": false,
+  "next": "Use pose-specific prompts sharing visible anatomy and regional palette; test joint or reference-conditioned generation with those prompts."
+}
