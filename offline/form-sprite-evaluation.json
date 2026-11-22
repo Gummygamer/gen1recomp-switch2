@@ -1,0 +1,17 @@
+{
+  "recipe": "local-models.json image: merged DreamShaper8 + pksp768 0.9 + LCM 1.0 q8_0; img2img from the body double's real FRLG front/back sprites (6x on 512, 64px margin); 8 LCM steps, CFG 1.5, strength 0.7 front / 0.6 back; palette transfer donor->front onto donor back; joint 15-colour quantisation; adaptive framing; one retry with the next seed for a rejected view",
+  "why_donors": "Earlier independent text-to-image views (paired-recipe, reference, IP-Adapter evaluations) never produced a consistent rear view. Real ROM sprite pairs give the pose and anatomy; the model restyles them.",
+  "host_timing": {
+    "gpu_rtx3060_laptop_vulkan": "about 8 s per view including model load (sd-cli)",
+    "cpu_6_threads_q8_512px_8steps": "103 s per view, 3.7 GB peak RSS; VAE decode alone 20 s"
+  },
+  "switch2_assessment": "CPU-only at ~1 GHz would take many minutes per view, so the GPU (OunceVK/NVK, ggml-vulkan) is the primary path and CPU only a fallback. ggml-vulkan cross-compiles and links into the NRO; console speed and NVK compute behaviour are NOT measured on hardware.",
+  "rejected_variant": "384px canvas + TAESD decoder: faster but visibly smudged sprites; not used.",
+  "batches": {
+    "regional_and_paradox_8": "8/8 published; consistent front/rear pairs and shared palettes (Rowlet, Fuecoco, Sneasel, Froakie Kanto forms; Ancient Absol/Rowlet; Iron Treecko/Sneasel)",
+    "strong_paradox_emphasis": "rejected: strength 0.8 and heavy emphasis produced frame-filling mecha with no species identity",
+    "dory_designed_4": "Leaf bear (original, Bellossom double), Iron Mewtwo, Ancient Tentacruel published first try; Ancient Skitty cut off, published on the retry seed"
+  },
+  "acceptance": "Visual review at 3x of the 64x64 results; structural checks in test-forms.lua and fakemon tests/local_forms_test.lua. Not reviewed in the running game on console.",
+  "approved_for_install": "experimental local-AI build only (package.py --local-ai)"
+}

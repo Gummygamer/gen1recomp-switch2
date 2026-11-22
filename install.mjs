@@ -11,7 +11,10 @@ const sd = process.argv[2];
 if (!sd) throw new Error('Pass the mounted microSD directory or mtp:// card URI');
 const remote = sd.startsWith('mtp://');
 if (!remote && !fs.statSync(sd).isDirectory()) throw new Error('microSD directory missing');
-const gio = args => execFileSync('gio', args, {timeout: 120000, maxBuffer: 128 * 1024 * 1024});
+// Bounded MTP operations; copies of the multi-GB model files get time in
+// proportion to their size (at least 2 MB/s) instead of the 2-minute default.
+const gio = (args, timeout = 120000) => execFileSync('gio', args, {timeout, maxBuffer: 128 * 1024 * 1024});
+const copyTimeout = bytes => 120000 + Math.ceil(bytes / (2 * 1024 * 1024)) * 1000;
 const exists = target => {
   if (!remote) return fs.existsSync(target);
   const r = spawnSync('gio', ['info', '-a', 'standard::type', target],
@@ -20,14 +23,29 @@ const exists = target => {
   if (!r.error && /does not exist|not found|No such file|Arquivo não encontrado/i.test(r.stderr)) return false;
   throw new Error(`Cannot inspect ${target}: ${r.stderr || r.error}`);
 };
-const cardHash = target => remote
-  ? crypto.createHash('sha256').update(gio(['cat', target])).digest('hex') : hash(target);
+// Streamed: the model files do not fit in a Node buffer.
+const cardHash = target => {
+  if (!remote) return hash(target);
+  const r = spawnSync('sh', ['-c', 'gio cat "$1" | sha256sum', 'hash', target],
+    {encoding: 'utf8', timeout: 4 * 3600 * 1000});
+  const digest = r.status === 0 && /^[0-9a-f]{64}/.exec(r.stdout);
+  if (!digest) throw new Error(`Cannot read back ${target}: ${r.stderr || r.error}`);
+  return digest[0];
+};
 const allowed = new Set([
   'switch/gen1recomp/gen1recomp.nro',
   'switch/gen1recomp/game.love',
   'switch/gen1recomp/pokemon-love2d/imports/leafgreen-1.1.gba',
+  // On-device models (package.py --local-ai): sprites and text.
+  'switch/gen1recomp/models/form-sprites-q8_0.gguf',
+  'switch/gen1recomp/models/dory1.0-4b-q5_k_m.gguf',
 ]);
-const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const hash = p => {
+  const h = crypto.createHash('sha256'), fd = fs.openSync(p, 'r'), buf = Buffer.alloc(8 << 20);
+  try { for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) h.update(buf.subarray(0, n)); }
+  finally { fs.closeSync(fd); }
+  return h.digest('hex');
+};
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'dist/install-manifest.json')));
 const jobs = Object.entries(manifest).map(([rel, expected]) => {
   if (!allowed.has(rel)) throw new Error(`Not a port file: ${rel}`);
@@ -55,7 +73,7 @@ for (const job of jobs) {
     console.log(`Resuming verified upload: ${job.rel}`);
   } else {
     console.log(`Copying: ${job.rel}`);
-    gio(['copy', job.source, pending]);
+    gio(['copy', job.source, pending], copyTimeout(fs.statSync(job.source).size));
   }
   if (cardHash(pending) !== job.expected) throw new Error(`Card readback mismatch: ${pending}`);
   // Do not replace a file created since preflight; gio copy also refuses an

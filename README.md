@@ -85,6 +85,33 @@ The mod defaults and existing option choices are preserved.
 For problems, retrieve `switch/gen1recomp/switch2-runtime.log` before another
 launch replaces it. No SmileBASIC bootstrap change is required.
 
+## On-device AI (experimental, LeafGreen)
+
+A separate build links two local models into the NRO and runs them on the
+Switch 2 GPU through OunceVK (CPU fallback), with no network:
+
+- **NVIDIA Nemotron Labs Dory 1.0 4B** writes Fakemon (names, Gen 3 types,
+  stats, moves, dex text) and answers NPC chat.
+- **A merged DreamShaper 8 + pixel-sprite + LCM model** draws each creature's
+  front and back battle sprites, using the real ROM sprites of a
+  Dory-chosen "body double" as the pose reference.
+
+Each map's last Fakemon is a Kanto regional form or a past/future paradox
+form of a species Dory picks. Decision rules (model residency, artwork source,
+text route, sprite publishing) are Bend laws in `offline/LAWS.bend`, proved in
+`offline/PROOF.bend`, and compiled into the tables the code calls.
+
+```sh
+node offline/build-policy.mjs            # prove laws, regenerate tables
+# offline/build-native.sh (IMAGE_GPU=1), offline/build-native-text.sh,
+# offline/build-linked.sh, then:
+python3 package.py --local-ai <nro> --image-model <form-sprites-q8_0.gguf> \
+  --text-model <NVIDIA-Nemotron-Labs-Dory1.0-4B-Q5_K_M.gguf>
+```
+
+The installer then also writes `switch/gen1recomp/models/` (about 5.5 GB).
+Nothing of this has run on Switch 2 hardware yet; see `offline/STATUS.txt`.
+
 Upstream sources and licenses:
 - https://github.com/Gummygamer/gen1recomp (LICENSE.MD)
 - https://github.com/Gummygamer/gen1recomp-voxel-frlg (LICENSE)

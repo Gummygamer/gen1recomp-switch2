@@ -12,14 +12,32 @@ import zipfile
 from prepare import ROOT, SOURCES
 
 def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    h = hashlib.sha256()
+    with open(path, "rb") as f:  # streamed: model files are several GB
+        for chunk in iter(lambda: f.read(8 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
-def package(rom_zip=None):
+# On-device models for --local-ai (see offline/local-models.json).
+MODELS = {
+    "form-sprites-q8_0.gguf": "f1acc41317b3355152cde4c8a6fb83eb0b6500808fbd0d701856c3e8f3ce8154",
+    "dory1.0-4b-q5_k_m.gguf": "96080be49ffd67b916018b7bdef8c484762576fb52780e10ab98ac4978a660e0",
+}
+# Mods bundled with the local-AI build: committed checkouts of these repos.
+LOCAL_AI_MODS = {"fakemon": "nvidia_fakemon", "npc-chat": "nim_npc_chat"}
+
+def committed(name):
+    repo = ROOT / name
+    if subprocess.check_output(["git", "-C", str(repo), "status", "--porcelain"], text=True).strip():
+        raise ValueError(f"{name} has uncommitted changes")
+    return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+def package(rom_zip=None, local_ai=None):
     for name, (_, pin) in SOURCES.items():
         actual = subprocess.check_output(["git", "-C", str(ROOT / name), "rev-parse", "HEAD"], text=True).strip()
         if actual != pin:
             raise ValueError(f"unexpected {name} source: {actual}")
-    nro = ROOT / "dist/gen1recomp.nro"
+    nro = local_ai["nro"] if local_ai else ROOT / "dist/gen1recomp.nro"
     header = nro.read_bytes()[:128]
     assert header[16:20] == b"NRO0", "not an NRO"
     assert struct.unpack_from("<I", header, 24)[0] <= nro.stat().st_size
@@ -28,6 +46,9 @@ def package(rom_zip=None):
     assert "/switch2/lib/libouncevk-gl.a" in linkmap
     assert "/libnx/lib/" not in linkmap, "Switch 1 runtime linked"
     assert "/switch/lib/libEGL.a" not in linkmap, "Switch 1 graphics linked"
+    if local_ai:
+        assert "libllama.a" in linkmap and "libstable-diffusion.a" in linkmap, "local AI not linked"
+        assert "libggml-vulkan.a" in linkmap, "GPU backend not linked"
 
     dest = ROOT / "dist/sd/switch/gen1recomp"
     dest.mkdir(parents=True, exist_ok=True)
@@ -49,16 +70,27 @@ def package(rom_zip=None):
             rel = path.relative_to(ROOT / "voxel")
             if path.is_file() and not any(p.startswith(".") for p in rel.parts):
                 out.write(path, "mods/voxel_frlg/" + rel.as_posix())
-        out.writestr("build-info.json", json.dumps({
+        info = {
             "version": "Switch2-local-0.1", "gitCommitFull": SOURCES["game"][1],
             "target": "Switch2-libounce", "voxelCommit": SOURCES["voxel"][1],
-        }, indent=2))
+        }
+        if local_ai:
+            for name, mod in LOCAL_AI_MODS.items():
+                info[mod + "Commit"] = committed(name)
+                for path in sorted((ROOT / name).rglob("*")):
+                    rel = path.relative_to(ROOT / name)
+                    if path.is_file() and not any(p.startswith(".") or p == "tests" for p in rel.parts):
+                        out.write(path, f"mods/{mod}/" + rel.as_posix())
+            info["localModels"] = MODELS
+        out.writestr("build-info.json", json.dumps(info, indent=2))
     temp.replace(love)
     with zipfile.ZipFile(love) as z:
         assert z.testzip() is None
         names = z.namelist()
         assert len(names) == len(set(names)), "duplicate archive entries"
         assert "mods/voxel_frlg/manifest.json" in names
+        if local_ai:
+            assert "mods/nvidia_fakemon/local_llm.lua" in names and "mods/nim_npc_chat/text_route.lua" in names
         assert not any(n.lower().endswith((".gba", ".gb", ".gbc", ".sav")) for n in names)
     # Use loose game.love (runtime still marks it fused), so the existing NX
     # identity resolves to this folder/pokemon-love2d without a romfs rebuild.
@@ -74,8 +106,23 @@ def package(rom_zip=None):
         if digest != "7862c67bdecbe21d1d69ce082ce34327e1c6ed5e":
             raise ValueError(f"unexpected LeafGreen 1.1 hash: {digest}")
         (inbox / "leafgreen-1.1.gba").write_bytes(rom)
+    if local_ai:
+        # Staged as links: the models stay where they are (several GB); the
+        # manifest records their verified hashes and the installer streams them.
+        models = dest / "models"
+        models.mkdir(exist_ok=True)
+        for name, expected in MODELS.items():
+            source = local_ai[name]
+            if sha256(source) != expected:
+                raise ValueError(f"unexpected model file: {source}")
+            link = models / name
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(source.resolve())
     # The installer copies only files on this explicit list, never existing saves.
     files = [p for p in (ROOT / "dist/sd").rglob("*") if p.is_file()]
+    if not local_ai:
+        files = [p for p in files if "models" not in p.relative_to(ROOT / "dist/sd").parts]
     manifest = {p.relative_to(ROOT / "dist/sd").as_posix(): sha256(p) for p in sorted(files)}
     (ROOT / "dist/install-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Verified {len(manifest)} files ready at {dest}")
@@ -83,4 +130,15 @@ def package(rom_zip=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--leafgreen-zip", type=pathlib.Path)
-    package(parser.parse_args().leafgreen_zip)
+    parser.add_argument("--local-ai", type=pathlib.Path, metavar="NRO",
+                        help="NRO from offline/build-linked.sh (image + text models linked)")
+    parser.add_argument("--image-model", type=pathlib.Path, help="form-sprites-q8_0.gguf")
+    parser.add_argument("--text-model", type=pathlib.Path, help="Dory 1.0 4B Q5_K_M GGUF")
+    args = parser.parse_args()
+    local_ai = None
+    if args.local_ai:
+        if not (args.image_model and args.text_model):
+            parser.error("--local-ai needs --image-model and --text-model")
+        local_ai = {"nro": args.local_ai, "form-sprites-q8_0.gguf": args.image_model,
+                    "dory1.0-4b-q5_k_m.gguf": args.text_model}
+    package(args.leafgreen_zip, local_ai)

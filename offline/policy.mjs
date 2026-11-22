@@ -184,6 +184,98 @@ function $publish(_model_0, _front_0, _back_0) {
   return $Bool_and(_model_0, $$Bool_and(_front_0, _back_0));
 }
 
+function $slot(_s_0, _r_0) {
+  if (_s_0.$ === "SlotFree") {
+    if (_r_0.$ === "ReqOpenImage") {
+      return {$: "SlotImage"};
+    } else if (_r_0.$ === "ReqOpenText") {
+      return {$: "SlotText"};
+    } else if (_r_0.$ === "ReqCloseImage") {
+      return {$: "SlotFree"};
+    } else {
+      return {$: "SlotFree"};
+    }
+  } else if (_s_0.$ === "SlotImage") {
+    if (_r_0.$ === "ReqOpenImage") {
+      return {$: "SlotImage"};
+    } else if (_r_0.$ === "ReqOpenText") {
+      return {$: "SlotImage"};
+    } else if (_r_0.$ === "ReqCloseImage") {
+      return {$: "SlotFree"};
+    } else {
+      return {$: "SlotImage"};
+    }
+  } else {
+    if (_r_0.$ === "ReqOpenImage") {
+      return {$: "SlotImage"};
+    } else if (_r_0.$ === "ReqOpenText") {
+      return {$: "SlotText"};
+    } else if (_r_0.$ === "ReqCloseImage") {
+      return {$: "SlotText"};
+    } else {
+      return {$: "SlotFree"};
+    }
+  }
+}
+
+function $evicts(_s_0, _r_0) {
+  if (_s_0.$ === "SlotFree") {
+    return false;
+  } else if (_s_0.$ === "SlotImage") {
+    return false;
+  } else {
+    if (_r_0.$ === "ReqOpenImage") {
+      return true;
+    } else if (_r_0.$ === "ReqOpenText") {
+      return false;
+    } else if (_r_0.$ === "ReqCloseImage") {
+      return false;
+    } else {
+      return false;
+    }
+  }
+}
+
+function $art(_local_ready_0, _has_double_0, _local_ok_0, _hosted_0) {
+  if (!_local_ready_0) {
+    if (_hosted_0) {
+      return {$: "ArtHosted"};
+    } else {
+      return {$: "ArtProcedural"};
+    }
+  } else {
+    if (!_has_double_0) {
+      if (_hosted_0) {
+        return {$: "ArtHosted"};
+      } else {
+        return {$: "ArtProcedural"};
+      }
+    } else {
+      if (_local_ok_0) {
+        return {$: "ArtLocal"};
+      } else {
+        if (_hosted_0) {
+          return {$: "ArtHosted"};
+        } else {
+          return {$: "ArtProcedural"};
+        }
+      }
+    }
+  }
+}
+
+function $route(_local_text_0, _api_key_0) {
+  if (_local_text_0) {
+    return {$: "RouteLocal"};
+  } else {
+    if (_api_key_0) {
+      return {$: "RouteHosted"};
+    } else {
+      return {$: "RouteRefuse"};
+    }
+  }
+}
+
 function $Bool_and(_a_0, _b_0) {
   if (!_a_0) {
     return false;
@@ -194,4 +286,8 @@ function $Bool_and(_a_0, _b_0) {
 
 const $$Bool_and = $Bool_and;export default {
   "publish": run_lib((a0,a1,a2) => run_loop($publish(a0,a1,a2)), 3),
+  "slot": run_lib((a0,a1) => run_loop($slot(a0,a1)), 2),
+  "evicts": run_lib((a0,a1) => run_loop($evicts(a0,a1)), 2),
+  "art": run_lib((a0,a1,a2,a3) => run_loop($art(a0,a1,a2,a3)), 4),
+  "route": run_lib((a0,a1) => run_loop($route(a0,a1)), 2),
 };

@@ -1,0 +1,18 @@
+{
+  "task_prompts": "The mods' real requests (evaluate-llm.lua): Fakemon original + regional/past/future form designs with the LeafGreen catalog read from the ROM import, and two NPC chat turns (one asking the NPC to heal and give items).",
+  "candidates": {
+    "qwen3.5-2b-q4_k_m": "rejected: degenerate repeated learnset rows until the token limit; NPC claimed it could heal the team",
+    "gemma-4-e2b-it-q4_0": "dropped before full evaluation at the user's request (focus on Dory)",
+    "nemotron-labs-dory1.0-4b-q5_k_m": "selected"
+  },
+  "dory_gpu_rtx3060_laptop": {
+    "1_loop": "32.3-34.7 tok/s generation; all 4 Fakemon JSON valid with Gen 3 types, six stats, Gen 3 moves, body doubles; NPC replies in character and refused to heal/give items",
+    "2_loops": "14.6-16.2 tok/s; similar quality",
+    "4_loops": "2.6 tok/s on a 1461-token prompt; not usable"
+  },
+  "dory_cpu_6_threads_default_loops": "3.2 tok/s generation, 21 tok/s prompt",
+  "native_bridge_end_to_end": "ns2text (same C++ as the console) on Vulkan through the mods' Lua adapter: form design + NPC reply in 18 s wall including model load, 1.2 GB host RSS. With the grammar applied to every vocabulary entry first it took 2043 s; lazy grammar checking fixed it.",
+  "switch2_estimate": "Generation is bandwidth-bound: ~100 GB/s unified memory vs 336 GB/s here suggests ~10 tok/s at 1 loop, i.e. ~35 s per Fakemon and ~4 s per NPC reply. Not measured on hardware.",
+  "guards": "GBNF schema grammar built from the live game's types/moves/species; Gen 3 validation; at most two off-type coverage moves; Kanto natives rejected as Kanto regional forms with one immediate retry; template markers in player text neutralised",
+  "settings": "1 loop, ChatML with thinking off, top-k 40, top-p 0.9, repeat penalty 1.1"
+}

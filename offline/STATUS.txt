@@ -1,40 +1,41 @@
-Native image inference implementation checkpoint
+On-device AI for the Switch 2 port (LeafGreen): status
 
-Pinned engine: leejet/stable-diffusion.cpp
-532d2c15c430a785a712b2d94281f04e733008a4
-Pinned GGML submodule: eeda9ec48fc84a3df0bb9dcc19ae9053075a2539
+Text: NVIDIA Nemotron Labs Dory 1.0 4B (Q5_K_M) through llama.cpp (Dory fork
+98a74c97, ggml-org/llama.cpp#30306), built on stable-diffusion.cpp's ggml so the
+NRO carries one ggml with the OunceVK Vulkan backend. native_text.cpp = ns2text.
+Image: form-sprites-q8_0.gguf (build-form-model.sh) through stable-diffusion.cpp
+532d2c15. native_image.cpp = ns2image. Both try the GPU first, then the CPU;
+models/*.cpu-only marker files force the CPU.
+Models and hashes: local-models.json. Evaluations: form-sprite-evaluation.json,
+llm-evaluation.json.
 
-native_image.cpp is a LuaJIT C module for the pinned engine's C API.
-It loads a local model, generates one 512x512 RGB image on CPU, frees the
-model, then returns RGB bytes to the worker. It exposes ready/generate.
-No HTTP client or procedural image generator is used by this module.
-The expected model is a converted compatible single-file checkpoint at:
-sdmc:/switch/gen1recomp/models/regional-sprites.safetensors
-The GGUF candidate pinned in model-candidate.json failed evaluation.
-See model-evaluation.json: inference ran, but visual output was unusable
-and the actual converter rejected it. Do not install this checkpoint.
-It is not yet approved, installed or wired into the native default path.
+Gameplay (Fakemon mod, branch local-form-sprites): every creature is generated
+during play. Dory writes names, Gen 3 types, six stats, Gen 3 moves, dex text
+and a "body double" (closest Gen 1-3 species); each map's last creature is a
+Kanto regional, ancient (past paradox) or iron (future paradox) form whose base
+species Dory chooses. The image model draws front and back from the body
+double's real ROM battle sprites (forms.lua, form_sprites.lua). The game reads
+species, moves and move types from the running LeafGreen game; no creature
+catalog is kept. NPC chat (branch local-text) answers with the same model.
 
-native_backend.lua feeds the image through the existing sprite converter.
-regional_sprites.lua validates both views using the Bend-derived gate.
-The Lua module paths currently assume the offline directory is on package.path.
-These files are NOT yet copied into game.love or connected to mod UI/worker.
+Bend laws (LAWS.bend, proved in PROOF.bend, `node build-policy.mjs`):
+publish gate, model residency (slot/evicts), artwork source (art) and text
+route (route). build-policy.mjs enumerates the proved functions into
+policy.lua, ../fakemon/form_policy.lua, ../npc-chat/text_route.lua and
+native_model_slot_table.h; the code calls those tables.
 
-build-native.sh cross-builds the engine and bridge in the devkit container.
-register-native.patch and link-runtime.cmake provide optional LOVE linkage.
-Registration and optional CMake patches are applied to the source checkout.
-The existing installable dist/gen1recomp.nro remains unchanged.
-A first full link exposed a toolchain C/C++ object-name collision in GGML.
-object-names.cmake preserves suffixes; the corrected full link succeeded.
-Experimental NRO SHA-256:
-9ad91f10343fc0c9e17a5e9594a8139b25a98b16400f1bfe19bd983487204b26
-build-linked.sh produces a separate experimental NRO only after linking succeeds.
-Compatibility headers make unsupported dynamic loading/mmap fail explicitly;
-CPU backends must be statically linked and enable_mmap must remain false.
+Build: build-native.sh (IMAGE_GPU=1: ggml-vulkan; needs host glslc, SPIR-V
+and Vulkan-Hpp headers matching OunceVK 1.4.354, host-shadergen.cmake),
+build-native-text.sh, build-linked.sh, then
+package.py --local-ai NRO --image-model ... --text-model ...
 
-Verified: native bridge cross-compilation, registration patch applicability,
-Bend proof verdict, Lua conversion/error propagation tests.
-Verified additionally: full native link and bridge/CPU/inference symbols.
-Not verified: actual inference, peak console memory,
-performance, visual quality, model identity/checksum, save publication or UI.
-Do not install this as a finished game update.
+Verified on host: proofs (ALL PROOFS CHECK, mutation fails), Lua tests
+(test-forms.lua, fakemon tests/local_forms_test.lua, npc-chat
+tests/local_text_test.lua), C++ slot test, installer test, cross-compilation
+and full NRO link with ggml_backend_vk_reg, luaopen_ns2text/ns2image present;
+both bridges end-to-end on a desktop NVIDIA GPU.
+
+NOT verified: anything on Switch 2 hardware - NVK compute through OunceVK,
+GPU memory limits, speed (estimates in the evaluation files), running Vulkan
+compute beside LOVE's Zink renderer, SD-card load times, in-game UI flow.
+Do not treat the local-AI NRO as a finished release.

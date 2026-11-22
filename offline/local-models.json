@@ -1,0 +1,30 @@
+{
+  "image": {
+    "file": "form-sprites-q8_0.gguf",
+    "sd_path": "sdmc:/switch/gen1recomp/models/form-sprites-q8_0.gguf",
+    "sha256": "f1acc41317b3355152cde4c8a6fb83eb0b6500808fbd0d701856c3e8f3ce8154",
+    "bytes": 1801598080,
+    "recipe": "build-form-model.sh: DreamShaper 8 + pksp768_V2-1 LoRA 0.9 + LCM-LoRA 1.0 merged, q8_0 (conv and VAE stay f16)",
+    "inputs": {
+      "base": "dreamshaper-base.json",
+      "sprite_lora": "replacement-lora.json",
+      "lcm_lora": { "repository": "latent-consistency/lcm-lora-sdv1-5", "revision": "cf2fced511dbe7e26c8d1d397e728fbab875db4b",
+        "file": "pytorch_lora_weights.safetensors", "sha256": "8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4", "license": "openrail++" }
+    },
+    "inference": "img2img from the body double's FRLG sprites at 512px, 8 LCM steps, CFG 1.5, strength 0.7 front / 0.6 back",
+    "engine": "stable-diffusion.cpp 532d2c15c430a785a712b2d94281f04e733008a4, ggml-vulkan on OunceVK, CPU fallback"
+  },
+  "text": {
+    "file": "dory1.0-4b-q5_k_m.gguf",
+    "sd_path": "sdmc:/switch/gen1recomp/models/dory1.0-4b-q5_k_m.gguf",
+    "repository": "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF",
+    "revision": "df53755cb8741843af8e019e088819fbef17e29b",
+    "upstream_file": "NVIDIA-Nemotron-Labs-Dory1.0-4B-Q5_K_M.gguf",
+    "sha256": "96080be49ffd67b916018b7bdef8c484762576fb52780e10ab98ac4978a660e0",
+    "bytes": 3673288864,
+    "license": "OpenMDW-1.1",
+    "engine": "llama.cpp Dory fork (ggml-org/llama.cpp#30306) 98a74c97ea09ac72f6ceda1559808fc0a2f447ce built on the image engine's ggml",
+    "settings": "1 loop, GBNF schema grammar for Fakemon metadata, ChatML with thinking off"
+  },
+  "residency": "One model at a time (native_model_slot.h, generated from the proved Policy.bend): the image model evicts the text model."
+}
