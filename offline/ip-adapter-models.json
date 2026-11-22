@@ -1,0 +1,16 @@
+{
+  "repository": "h94/IP-Adapter",
+  "revision": "018e402774aeeddd60609b4ecdb7e298259dc729",
+  "files": [
+    {
+      "file": "models/image_encoder/model.safetensors",
+      "sha256": "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030",
+      "bytes": 2528373448
+    },
+    {
+      "file": "models/ip-adapter-plus_sd15.safetensors",
+      "sha256": "a1c250be40455cc61a43da1201ec3f1edaea71214865fb47f57927e06cbe4996",
+      "bytes": 98183288
+    }
+  ]
+}

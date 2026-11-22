@@ -1,0 +1,36 @@
+{
+  "runs": [
+    {
+      "name": "rear-42-0.4",
+      "exit_code": 0,
+      "adapter_tokens": 16,
+      "host_peak_rss_kib": 576908
+    },
+    {
+      "name": "rear-42-0.7",
+      "exit_code": 0,
+      "adapter_tokens": 16,
+      "host_peak_rss_kib": 550624
+    }
+  ],
+  "settings": {
+    "strengths": [
+      0.4,
+      0.7
+    ],
+    "seed": 42,
+    "steps": 25,
+    "clip_skip": 2,
+    "resolution": [
+      512,
+      512
+    ]
+  },
+  "findings": {
+    "0.4": "Rear-oriented round body, but face fragment and palette drift remain.",
+    "0.7": "Severe white face-like blob and color artifacts; worse than lower strength."
+  },
+  "approved_for_install": false,
+  "memory_note": "Host RSS excludes device memory and cannot establish console fit. Vision encoder alone is 2528373448 bytes.",
+  "next": "Test native training resolution and cleaner prompt/negative pose constraints before rejecting the model family."
+}
