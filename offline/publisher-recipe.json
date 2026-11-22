@@ -1,0 +1,5 @@
+{
+  "source": "https://huggingface.co/inmortalkaktus/pokemon-sprite-pixelart-768/resolve/3a1fa8b281526dffa1c8c3d1c99848944436bec7/images/pixel-0025-4007669191.png",
+  "embedded_parameters": "ninja turtle <lora:pksp768_V2-1:0.9>\nSteps: 25, Sampler: DPM++ 2M Karras, CFG scale: 7, Seed: 4007669190, Size: 768x768, Model hash: 879db523c3, Model: dreamshaper_8, Lora hashes: \"pksp768_V2-1: fb7db3a67c7e\", Version: v1.6.0",
+  "note": "No clip skip field recorded; test default 1 independently of training metadata 2. Cross-runtime seed equality is not assumed."
+}

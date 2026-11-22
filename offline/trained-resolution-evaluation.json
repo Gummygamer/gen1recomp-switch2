@@ -1,0 +1,22 @@
+{
+  "settings": {
+    "resolution": [
+      768,
+      768
+    ],
+    "clip_skip": 2,
+    "steps": 25,
+    "seed": 42,
+    "lora": 1,
+    "sampler": "euler_a",
+    "flash_attention": true
+  },
+  "findings": {
+    "rowlet": "Front and back depict a pale long-eared creature, not recognizable Rowlet.",
+    "froakie": "Front and back depict a pale humanoid creature, not recognizable Froakie."
+  },
+  "approved_for_install": false,
+  "limitation": "Multiple settings changed; this does not isolate the resolution effect.",
+  "publisher_recipe_attempt": "768px default clip-skip with DPM++2M Karras and flash attention off exceeded laptop GPU memory; retry with flash attention on.",
+  "publisher_recipe_retry": "DPM++2M Karras, CFG7, clip skip1, flash attention on, explicit owl traits: recognizable brown owl front, but noisy details and no matching rear verified."
+}
