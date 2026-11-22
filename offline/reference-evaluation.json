@@ -1,0 +1,36 @@
+{
+  "method": "SD1.5 image-to-image from original LoRA front sprites; not IP-Adapter",
+  "settings": {
+    "seeds": [
+      42,
+      123
+    ],
+    "strengths": [
+      0.45,
+      0.65,
+      0.85
+    ],
+    "steps": 25,
+    "clip_skip": 2,
+    "size": [
+      512,
+      512
+    ]
+  },
+  "successful_runs": [
+    "rear-123-0.45",
+    "rear-123-0.65",
+    "rear-123-0.85",
+    "rear-42-0.45",
+    "rear-42-0.65",
+    "rear-42-0.85"
+  ],
+  "visual_findings": {
+    "0.45": "Both outputs remain front-facing.",
+    "0.65": "Both mix rear feather shapes with retained front-facing head/belly structure.",
+    "0.85": "Both turn rearward but alter head silhouette, tail and palette; not reliable identity preservation."
+  },
+  "approved_for_install": false,
+  "scope": "Two references of one species; qualitative inspection, not general benchmark. No native integration or model changes.",
+  "next_experiment": "IP-Adapter with separate image conditioning and text pose instruction; additional vision encoder and adapter weights required."
+}
