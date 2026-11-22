@@ -1,0 +1,22 @@
+{
+  "model": "RAYTRAC3R Pokemon Sprite LoRA for Pony Diffusion",
+  "file": "pokemonSpriteLoraFor_v10.safetensors",
+  "source": "https://civitai.com/models/15005/pokemon-sprite-lora-for-pony-diffusion",
+  "status": "Weights unavailable from tested endpoints; no inference performed",
+  "attempts": [
+    {
+      "source": "Civitai API",
+      "result": "HTTP 403"
+    },
+    {
+      "source": "PromptHero indexed direct download",
+      "result": "HTTP 410 Gone"
+    }
+  ],
+  "compatible_base": "AstraliteHeart/pony-diffusion-v3",
+  "base_main_revision": "fa646641780213ad9ca85a5818a065afc82f9cdf",
+  "base_safetensors_conversion_revision": "86e3c8b355b1948574bd05060b46b6b195bb3d5f",
+  "base_downloaded": false,
+  "test_harness": "evaluate-lora.sh",
+  "test_plan": "Front and back independently; no-LoRA control and strengths 0.8/1; fixed seed; inspect identity consistency and readability at 64x64. Do not install merely because inference succeeds."
+}
