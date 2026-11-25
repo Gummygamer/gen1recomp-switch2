@@ -6,7 +6,7 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parent
 SOURCES = {
     "love-nx": ("retronx-team/love-nx", "289e646a3ea439568796580665215a58044bb498"),
-    "game": ("Gummygamer/gen1recomp", "03c6e06464cce7d30765ce5dd55ce6cc924870d0"),
+    "game": ("Gummygamer/gen1recomp", "5ab47d5f3d700171a186cbff05c42017388d53d4"),
     "voxel": ("Gummygamer/gen1recomp-voxel-frlg", "6161e146ac920acaa920c12d106cd47b8b77cb89"),
 }
 
