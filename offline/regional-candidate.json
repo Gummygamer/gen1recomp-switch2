@@ -1,0 +1,13 @@
+{
+  "species": "Rowlet",
+  "generation": 7,
+  "region": "Kanto",
+  "habitat": "Viridian Forest",
+  "adaptation": "Moss-green wings and an oak-leaf bow; retain a compact round brown owl body.",
+  "shared": "rowlet, round brown owl, compact round body, short moss green wings, small orange feet, pixel art, gen5, white background",
+  "front": "front view, white round facial disk, two black eyes, small orange beak, green oak leaf bow tie",
+  "back": "backside, rear view, facing away, brown back of head, two short moss green folded wings",
+  "negative": "text, watermark, scenery, multiple creatures, cropped",
+  "back_negative": "face, eyes, beak, bow tie, front view, white collar",
+  "approved_for_install": false
+}
