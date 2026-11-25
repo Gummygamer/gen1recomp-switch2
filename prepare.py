@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 SOURCES = {
     "love-nx": ("retronx-team/love-nx", "289e646a3ea439568796580665215a58044bb498"),
     "game": ("Gummygamer/gen1recomp", "03c6e06464cce7d30765ce5dd55ce6cc924870d0"),
-    "voxel": ("Gummygamer/gen1recomp-voxel-frlg", "7a55b219aeae1d494ba09f2ccb4710066306bf58"),
+    "voxel": ("Gummygamer/gen1recomp-voxel-frlg", "6161e146ac920acaa920c12d106cd47b8b77cb89"),
 }
 
 def prepare():

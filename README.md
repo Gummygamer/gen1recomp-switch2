@@ -1,7 +1,7 @@
 # Gen1Recomp + Voxel FRLG for Switch 2
 
 Local native port of Gummygamer's `dev` fork, with the separate Voxel FRLG
-0.3.2 mod. This builds LÖVE from source against **libounce and OunceVK**;
+0.3.3 mod. This builds LÖVE from source against **libounce and OunceVK**;
 it does not repackage the original Switch NRO. The exact source revisions
 are pinned in `prepare.py`. Nothing is pushed upstream.
 
