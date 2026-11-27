@@ -9,3 +9,7 @@ __pycache__/
 /fakemon/
 /npc-chat/
 /models/
+
+# Never commit game ROMs or archives
+*.gba
+*.zip
