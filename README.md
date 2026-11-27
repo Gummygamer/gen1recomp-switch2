@@ -97,9 +97,19 @@ Switch 2 GPU through OunceVK (CPU fallback), with no network:
   Dory-chosen "body double" as the pose reference.
 
 Each map's last Fakemon is a Kanto regional form or a past/future paradox
-form of a species Dory picks. Decision rules (model residency, artwork source,
-text route, sprite publishing) are Bend laws in `offline/LAWS.bend`, proved in
-`offline/PROOF.bend`, and compiled into the tables the code calls.
+form of a species Dory picks. The map the player is on is generated first, and
+a map borrows creatures already made for other maps as soon as it is entered,
+so its wild encounters are Fakemon before its own pair is ready. Decision rules
+(model residency, artwork source, text route, sprite publishing, GPU/CPU
+choice and fallback, GPU work per submission against OunceVK's 1000 ms channel
+timeout, Fakemon queue order and borrowing) are Bend laws in
+`offline/LAWS.bend`, proved in `offline/PROOF.bend`, and compiled into the
+tables the code calls.
+
+GPU use is recorded per build in `switch/gen1recomp/models/gpu-state`. A GPU
+fault, or three GPU attempts that never finished, switch that build to the
+CPU; a new build tries the GPU again. `models/dory.cpu-only` and
+`models/form-sprites.cpu-only` still force the CPU by hand.
 
 ```sh
 node offline/build-policy.mjs            # prove laws, regenerate tables

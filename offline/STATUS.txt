@@ -18,11 +18,46 @@ double's real ROM battle sprites (forms.lua, form_sprites.lua). The game reads
 species, moves and move types from the running LeafGreen game; no creature
 catalog is kept. NPC chat (branch local-text) answers with the same model.
 
+GPU device loss (2026-11-25). On the console Dory lost the Vulkan device
+mid-inference ("ggml_vulkan: device lost on Vulkan0", Nov 24 log) and the card
+was switched to CPU by hand (models/dory.cpu-only). OunceVK gives each GPU
+channel a 1000 ms timeout (SETUP_TIMING_VALUE in nvkmd_nvgpu_native_channel_setup.c),
+and ggml-vulkan let one submission carry an unbounded first graph and up to
+200 GFLOP (doubling three times). Measured on the host with Dory's real
+requests: the largest submission was 18.8 GFLOP with the old settings (512-token
+batches); now 2.35 GFLOP (64-token GPU micro-batches, GGML_VK_MAX_SUBMIT_MFLOP
+= 8000 from ggml-vulkan-submit.patch). Whether that removes the device loss on
+NVK is NOT verified on hardware. native_gpu.h (both bridges) records GPU
+attempts in models/gpu-state before they start, per build: a GPU fault, or
+three attempts that never finished (crash, hang, closed app), sends this build
+to the CPU, and a request that faults on the GPU is answered again on the CPU.
+The CPU path no longer offloads to Vulkan (llama devices list empty, op_offload
+off). Rillwright's Switch port runs the same NRO and gets the same behaviour.
+
+GPU never tried on the console (found 2026-11-27). The Nov 25 card log shows
+"Loading Dory on CPU" with no Vulkan attempt and no models/gpu-state: ggml
+reports the Switch 2's unified-memory GPU (NVK: integrated) as
+GGML_BACKEND_DEVICE_TYPE_IGPU, and both bridges only looked for ..._GPU, so
+"present" was false and the policy chose the CPU. ns2_gpu_present() in
+native_gpu.h now accepts GPU or IGPU (llama.cpp and stable-diffusion.cpp
+already use an IGPU). Rebuilt NRO sha256 c866c2ba...; installed on the card
+(old one kept as gen1recomp.nro.before-igpu-fix). GPU on hardware still
+unverified.
+
+Fakemon on LeafGreen were all vanilla in the Nov 25 run: the first creature
+(for Pallet Town, which has only water encounters) never finished on the CPU,
+and jobs ran in visiting order. The mod now runs the current map first and a
+map borrows already generated creatures on entry (fakemon CHANGELOG).
+
 Bend laws (LAWS.bend, proved in PROOF.bend, `node build-policy.mjs`):
-publish gate, model residency (slot/evicts), artwork source (art) and text
-route (route). build-policy.mjs enumerates the proved functions into
-policy.lua, ../fakemon/form_policy.lua, ../npc-chat/text_route.lua and
-native_model_slot_table.h; the code calls those tables.
+publish gate, model residency (slot/evicts), artwork source (art), text
+route (route), GPU health (device, gpu_next, after), the submission budget
+against the channel timeout (submit_fits, for Dory's and the sprite model's
+largest operations) and Fakemon scheduling (job_rank, reuse_target,
+wild_fakemon). build-policy.mjs enumerates the proved functions into
+policy.lua, ../fakemon/form_policy.lua, ../npc-chat/text_route.lua,
+native_model_slot_table.h and native_gpu_policy_table.h; the code calls those
+tables. test-gpu-policy.cpp checks native_gpu.h against them.
 
 Build: build-native.sh (IMAGE_GPU=1: ggml-vulkan; needs host glslc, SPIR-V
 and Vulkan-Hpp headers matching OunceVK 1.4.354, host-shadergen.cmake),

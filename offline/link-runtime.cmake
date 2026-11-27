@@ -32,14 +32,21 @@ if(NS2_IMAGE_BUILD)
 else()
   add_subdirectory("${NS2_IMAGE_SOURCE}" "${CMAKE_BINARY_DIR}/image")
 endif()
+# One GPU-health build id for both bridges (gpu-build.sh, native_gpu.h).
+if(NOT NS2_GPU_BUILD)
+  message(FATAL_ERROR "Set NS2_GPU_BUILD (source offline/gpu-build.sh)")
+endif()
 target_sources(${LOVE_LIB_NAME} PRIVATE "${NS2_OFFLINE_SOURCE}/native_image.cpp")
 target_include_directories(${LOVE_LIB_NAME} PRIVATE "${NS2_IMAGE_SOURCE}/include" "${NS2_OFFLINE_SOURCE}")
+set_source_files_properties("${NS2_OFFLINE_SOURCE}/native_image.cpp" PROPERTIES
+  COMPILE_DEFINITIONS "NS2_GPU_BUILD=\"${NS2_GPU_BUILD}\""
+  INCLUDE_DIRECTORIES "${NS2_IMAGE_SOURCE}/ggml/include")
 if(NOT NS2_TEXT_SOURCE OR NOT NS2_TEXT_BUILD)
   message(FATAL_ERROR "Set NS2_TEXT_SOURCE and NS2_TEXT_BUILD (native_text.cpp owns the shared model slot)")
 endif()
 # The text bridge links before ggml: libllama resolves against the same ggml.
 target_sources(${LOVE_LIB_NAME} PRIVATE "${NS2_OFFLINE_SOURCE}/native_text.cpp")
 set_source_files_properties("${NS2_OFFLINE_SOURCE}/native_text.cpp" PROPERTIES
-  COMPILE_DEFINITIONS "GGML_MAX_NAME=160"
+  COMPILE_DEFINITIONS "GGML_MAX_NAME=160;NS2_GPU_BUILD=\"${NS2_GPU_BUILD}\""
   INCLUDE_DIRECTORIES "${NS2_TEXT_SOURCE}/include;${NS2_IMAGE_SOURCE}/ggml/include")
 target_link_libraries(${LOVE_LIB_NAME} "${NS2_TEXT_BUILD}/build/src/libllama.a" stable-diffusion)

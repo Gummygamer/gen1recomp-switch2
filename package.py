@@ -35,7 +35,10 @@ def committed(name):
 def package(rom_zip=None, local_ai=None):
     for name, (_, pin) in SOURCES.items():
         actual = subprocess.check_output(["git", "-C", str(ROOT / name), "rev-parse", "HEAD"], text=True).strip()
-        if actual != pin:
+        # love-nx may carry this port's runtime patches committed on top of the pin.
+        on_pin = actual == pin or (name == "love-nx" and subprocess.run(
+            ["git", "-C", str(ROOT / name), "merge-base", "--is-ancestor", pin, actual]).returncode == 0)
+        if not on_pin:
             raise ValueError(f"unexpected {name} source: {actual}")
     nro = local_ai["nro"] if local_ai else ROOT / "dist/gen1recomp.nro"
     header = nro.read_bytes()[:128]

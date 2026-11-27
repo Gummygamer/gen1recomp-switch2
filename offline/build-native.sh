@@ -6,6 +6,8 @@ source "$DEVKITPRO/switch2vars.sh"
 source_dir="${1:?Pass stable-diffusion.cpp source directory}"
 expected=532d2c15c430a785a712b2d94281f04e733008a4
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$expected" ]]
+source ./gpu-build.sh
+ns2_apply_ggml_patch "$source_dir"
 # IMAGE_GPU=1 adds ggml-vulkan on OunceVK (NVK); GLSLC must run on the build host.
 gpu=()
 cxxflags="-I$PWD/compat"
@@ -28,6 +30,6 @@ aarch64-none-elf-cmake -S "$source_dir" -B "$build" "${gpu[@]}" \
  -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 \
  -DGGML_BACKEND_DL=OFF -DCMAKE_CXX_FLAGS="$cxxflags"
 cmake --build "$build" -j"${JOBS:-4}"
-aarch64-none-elf-g++ $CXXFLAGS $CPPFLAGS -std=c++17 \
- -I"$source_dir/include" -I../love-nx/repo/luajit/src \
+aarch64-none-elf-g++ $CXXFLAGS $CPPFLAGS -std=c++17 -DNS2_GPU_BUILD="\"$NS2_GPU_BUILD\"" \
+ -I"$source_dir/include" -I"$source_dir/ggml/include" -I../love-nx/repo/luajit/src \
  -c native_image.cpp -o "$build/native_image.o"

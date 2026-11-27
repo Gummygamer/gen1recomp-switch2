@@ -276,6 +276,194 @@ function $route(_local_text_0, _api_key_0) {
   }
 }
 
+function $gpu_fresh() {
+  return {$: "GpuState", "failed": false, "unfinished": 0};
+}
+
+function $gpu_next(_s_0, _e_0) {
+  const _failed_0 = _s_0["failed"];
+  const _unfinished_0 = _s_0["unfinished"];
+  if (_e_0.$ === "EvStart") {
+    return {$: "GpuState", "failed": _failed_0, "unfinished": nat_chk(_unfinished_0 + 1)};
+  } else if (_e_0.$ === "EvFinish") {
+    return {$: "GpuState", "failed": _failed_0, "unfinished": 0};
+  } else {
+    return {$: "GpuState", "failed": true, "unfinished": _unfinished_0};
+  }
+}
+
+function $gpu_failed(_s_0) {
+  const _failed_0 = _s_0["failed"];
+  return _failed_0;
+}
+
+function $gpu_unfinished(_s_0) {
+  const _unfinished_0 = _s_0["unfinished"];
+  return _unfinished_0;
+}
+
+function $gpu_strikes_left(_unfinished_0) {
+  if (_unfinished_0 == 0) {
+    return true;
+  } else if (_unfinished_0 == 1) {
+    return true;
+  } else if (_unfinished_0 == 2) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+function $device_of(_left_0) {
+  if (_left_0) {
+    return {$: "DevGpu"};
+  } else {
+    return {$: "DevCpu"};
+  }
+}
+
+function $device(_manual_0, _present_0, _failed_0, _unfinished_0) {
+  if (_manual_0) {
+    return {$: "DevCpu"};
+  } else {
+    if (!_present_0) {
+      return {$: "DevCpu"};
+    } else {
+      if (_failed_0) {
+        return {$: "DevCpu"};
+      } else {
+        return $device_of($$gpu_strikes_left(_unfinished_0));
+      }
+    }
+  }
+}
+
+function $after(_d_0, _o_0) {
+  if (_d_0.$ === "DevGpu") {
+    if (_o_0.$ === "OutOk") {
+      return {$: "ActDone"};
+    } else {
+      return {$: "ActRetryCpu"};
+    }
+  } else {
+    if (_o_0.$ === "OutOk") {
+      return {$: "ActDone"};
+    } else {
+      return {$: "ActFail"};
+    }
+  }
+}
+
+function $is_retry(_a_0) {
+  if (_a_0.$ === "ActDone") {
+    return false;
+  } else if (_a_0.$ === "ActRetryCpu") {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+function $channel_timeout_ms() {
+  return 1000;
+}
+
+function $worst_mflop_per_ms() {
+  return 170;
+}
+
+function $safety_margin() {
+  return 4;
+}
+
+function $submit_cap_mflop() {
+  return 8000;
+}
+
+function $text_ubatch() {
+  return 64;
+}
+
+function $ceil_div(_a_0, _b_0) {
+  const _x_0 = ((_a_0 + _b_0) >>> 0);
+  const _x_1 = ((_x_0 - 1) >>> 0);
+  return (_b_0 === 0 ? 0 : (_x_1 / _b_0) >>> 0);
+}
+
+function $text_node_mflop() {
+  const _x_0 = (Math.imul(2, 2560) >>> 0);
+  const _x_1 = $$text_ubatch();
+  const _x_2 = $$ceil_div((Math.imul(_x_0, 7168) >>> 0), 1000);
+  return $ceil_div((Math.imul(_x_1, _x_2) >>> 0), 1000);
+}
+
+function $text_attention_mflop() {
+  const _x_0 = (Math.imul(2, 4096) >>> 0);
+  const _x_1 = (Math.imul(_x_0, 16) >>> 0);
+  const _x_2 = $$text_ubatch();
+  const _x_3 = $$ceil_div((Math.imul(_x_1, 256) >>> 0), 1000);
+  return $ceil_div((Math.imul(_x_2, _x_3) >>> 0), 1000);
+}
+
+function $image_attention_mflop() {
+  const _x_0 = (Math.imul(4, 4096) >>> 0);
+  const _x_1 = (Math.imul(_x_0, 4096) >>> 0);
+  const _x_2 = $$ceil_div((1000 === 0 ? 0 : (_x_1 / 1000) >>> 0), 1000);
+  return (Math.imul(_x_2, 320) >>> 0);
+}
+
+function $image_conv_mflop() {
+  const _x_0 = (Math.imul(2, 4096) >>> 0);
+  const _x_1 = (Math.imul(_x_0, 9) >>> 0);
+  const _x_2 = $$ceil_div((Math.imul(_x_1, 320) >>> 0), 1000);
+  const _x_3 = (Math.imul(_x_2, 320) >>> 0);
+  const _x_4 = (1000 === 0 ? 0 : (_x_3 / 1000) >>> 0);
+  return ((_x_4 + 1) >>> 0);
+}
+
+function $submit_fits(_node_0) {
+  const _x_0 = $$submit_cap_mflop();
+  const _x_1 = ((_x_0 + _node_0) >>> 0);
+  const _x_2 = $$safety_margin();
+  const _x_3 = $$channel_timeout_ms();
+  const _x_4 = $$worst_mflop_per_ms();
+  const _x_5 = (Math.imul(_x_1, _x_2) >>> 0);
+  const _x_6 = (Math.imul(_x_3, _x_4) >>> 0);
+  return (_x_5 <= _x_6);
+}
+
+function $job_rank(_current_0, _first_0) {
+  if (_current_0) {
+    if (_first_0) {
+      return 0;
+    } else {
+      return 1;
+    }
+  } else {
+    if (_first_0) {
+      return 2;
+    } else {
+      return 3;
+    }
+  }
+}
+
+function $reuse_target(_others_0) {
+  return TAB_0[Math.min(_others_0, 2)];
+}
+
+function $wild_fakemon(_own_0, _reused_0) {
+  if (_own_0 == 0) {
+    if (_reused_0 == 0) {
+      return false;
+    } else {
+      return true;
+    }
+  } else {
+    return true;
+  }
+}
+
 function $Bool_and(_a_0, _b_0) {
   if (!_a_0) {
     return false;
@@ -284,10 +472,41 @@ function $Bool_and(_a_0, _b_0) {
   }
 }
 
-const $$Bool_and = $Bool_and;export default {
+const $$Bool_and = $Bool_and;
+const $$gpu_strikes_left = $gpu_strikes_left;
+const $$text_ubatch = $text_ubatch;
+const $$ceil_div = $ceil_div;
+const $$submit_cap_mflop = $submit_cap_mflop;
+const $$safety_margin = $safety_margin;
+const $$channel_timeout_ms = $channel_timeout_ms;
+const $$worst_mflop_per_ms = $worst_mflop_per_ms;
+const TAB_0 = [0, 1, 2];export default {
   "publish": run_lib((a0,a1,a2) => run_loop($publish(a0,a1,a2)), 3),
   "slot": run_lib((a0,a1) => run_loop($slot(a0,a1)), 2),
   "evicts": run_lib((a0,a1) => run_loop($evicts(a0,a1)), 2),
   "art": run_lib((a0,a1,a2,a3) => run_loop($art(a0,a1,a2,a3)), 4),
   "route": run_lib((a0,a1) => run_loop($route(a0,a1)), 2),
+  "gpu_fresh": run_lib(() => run_loop($gpu_fresh()), 0),
+  "gpu_next": run_lib((a0,a1) => run_loop($gpu_next(a0,a1)), 2),
+  "gpu_failed": run_lib((a0) => run_loop($gpu_failed(a0)), 1),
+  "gpu_unfinished": run_lib((a0) => run_loop($gpu_unfinished(a0)), 1),
+  "gpu_strikes_left": run_lib((a0) => run_loop($gpu_strikes_left(nat_in(a0))), 1),
+  "device_of": run_lib((a0) => run_loop($device_of(a0)), 1),
+  "device": run_lib((a0,a1,a2,a3) => run_loop($device(a0,a1,a2,nat_in(a3))), 4),
+  "after": run_lib((a0,a1) => run_loop($after(a0,a1)), 2),
+  "is_retry": run_lib((a0) => run_loop($is_retry(a0)), 1),
+  "channel_timeout_ms": run_lib(() => run_loop($channel_timeout_ms()), 0),
+  "worst_mflop_per_ms": run_lib(() => run_loop($worst_mflop_per_ms()), 0),
+  "safety_margin": run_lib(() => run_loop($safety_margin()), 0),
+  "submit_cap_mflop": run_lib(() => run_loop($submit_cap_mflop()), 0),
+  "text_ubatch": run_lib(() => run_loop($text_ubatch()), 0),
+  "ceil_div": run_lib((a0,a1) => run_loop($ceil_div(a0,a1)), 2),
+  "text_node_mflop": run_lib(() => run_loop($text_node_mflop()), 0),
+  "text_attention_mflop": run_lib(() => run_loop($text_attention_mflop()), 0),
+  "image_attention_mflop": run_lib(() => run_loop($image_attention_mflop()), 0),
+  "image_conv_mflop": run_lib(() => run_loop($image_conv_mflop()), 0),
+  "submit_fits": run_lib((a0) => run_loop($submit_fits(a0)), 1),
+  "job_rank": run_lib((a0,a1) => run_loop($job_rank(a0,a1)), 2),
+  "reuse_target": run_lib((a0) => run_loop($reuse_target(nat_in(a0))), 1),
+  "wild_fakemon": run_lib((a0,a1) => run_loop($wild_fakemon(nat_in(a0),nat_in(a1))), 2),
 };

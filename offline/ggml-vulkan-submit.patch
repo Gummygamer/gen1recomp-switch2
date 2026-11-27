@@ -1,0 +1,95 @@
+diff --git a/src/ggml-vulkan/ggml-vulkan-types.h b/src/ggml-vulkan/ggml-vulkan-types.h
+index 1b53333..aea6b0a 100644
+--- a/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -747,6 +747,8 @@ struct vk_device_struct {
+     bool add_rms_fusion;
+     uint32_t partials_binding_alignment;
+     uint32_t max_nodes_per_submit;
++    // GGML_VK_MAX_SUBMIT_MFLOP: hard cap on the matmul work of one submission (0: none).
++    uint64_t max_submit_flops;
+ 
+     bool shader_64b_indexing;
+ 
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 47318cd..333a794 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -4573,6 +4573,14 @@ vk_device ggml_vk_get_device(size_t idx) {
+             uint32_t max_nodes_per_submit = std::stoul(GGML_VK_MAX_NODES_PER_SUBMIT);
+             device->max_nodes_per_submit = std::max(max_nodes_per_submit, 1u);
+         }
++        // A GPU whose driver kills a channel that runs too long (OunceVK: 1000 ms)
++        // needs every submission bounded, including the first graph and after the
++        // budget doubles.
++        device->max_submit_flops = 0;
++        const char* GGML_VK_MAX_SUBMIT_MFLOP = getenv("GGML_VK_MAX_SUBMIT_MFLOP");
++        if (GGML_VK_MAX_SUBMIT_MFLOP != nullptr) {
++            device->max_submit_flops = std::stoull(GGML_VK_MAX_SUBMIT_MFLOP) * 1000000ULL;
++        }
+ 
+         const bool force_disable_f16 = getenv("GGML_VK_DISABLE_F16") != nullptr;
+ 
+@@ -15211,6 +15219,11 @@ static int32_t find_first_set(uint32_t x) {
+     return ret;
+ }
+ 
++static uint64_t ggml_vk_cap_submission_flops(const vk_device & device, uint64_t flops) {
++    const uint64_t cap = device->max_submit_flops;
++    return cap == 0 ? flops : (flops == 0 ? cap : std::min(flops, cap));
++}
++
+ static uint64_t ggml_vk_submission_flops(ggml_backend_vk_context * ctx) {
+     uint64_t flops_cap = 200'000'000'000ULL;
+ 
+@@ -15222,15 +15235,16 @@ static uint64_t ggml_vk_submission_flops(ggml_backend_vk_context * ctx) {
+             flops_cap = 2'000'000'000ULL * ctx->device->shader_core_count;
+         }
+     }
+-    return ctx->last_total_flops < 1'000'000'000ULL ? 0 :
++    uint64_t flops = ctx->last_total_flops < 1'000'000'000ULL ? 0 :
+         std::clamp(ctx->last_total_flops / 40u, std::min<uint64_t>(100'000'000ULL, flops_cap), flops_cap);
++    return ggml_vk_cap_submission_flops(ctx->device, flops);
+ }
+ 
+-static void ggml_vk_batch_submitted(ggml_vk_graph_batch & batch) {
++static void ggml_vk_batch_submitted(ggml_vk_graph_batch & batch, const vk_device & device) {
+     batch.submitted_nodes = 0;
+     batch.batch_flops = 0;
+     if (batch.submit_count++ < 3) {
+-        batch.flops_per_submit *= 2;
++        batch.flops_per_submit = ggml_vk_cap_submission_flops(device, batch.flops_per_submit * 2);
+     }
+ }
+ 
+@@ -15362,7 +15376,12 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+         flops_per_submit = ggml_vk_submission_flops(ctx);
+     }
+ 
++    static const bool submit_log = getenv("GGML_VK_SUBMIT_LOG") != nullptr;
+     auto const submit_after = [&](int start, int end) {
++        if (submit_log) {
++            fprintf(stderr, "ggml_vulkan: submit nodes %d-%d %.3f GFLOP (cap %.3f)\n", start, end,
++                          batch_flops / 1e9, flops_per_submit / 1e9);
++        }
+         if (ctx->device->serialize_submissions) {
+             try {
+                 auto res = ctx->device->device.waitForFences({ ctx->fence }, true, UINT64_MAX);
+@@ -15387,7 +15406,7 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+         submitted_nodes = 0;
+         batch_flops = 0;
+         if (submit_count < 3) {
+-            flops_per_submit *= 2;
++            flops_per_submit = ggml_vk_cap_submission_flops(ctx->device, flops_per_submit * 2);
+         }
+         submit_count++;
+     };
+@@ -17650,7 +17669,7 @@ static const ggml_ext_graph_executor * ggml_vk_batch_executor(ggml_backend_t bac
+ static void ggml_vk_ext_end(ggml_backend_vk_context * ctx) {
+     if (ctx->extension_batch && ++ctx->extension_batch->submitted_nodes >= ctx->device->max_nodes_per_submit) {
+         ggml_vk_batch_flush(ctx);
+-        ggml_vk_batch_submitted(*ctx->extension_batch);
++        ggml_vk_batch_submitted(*ctx->extension_batch, ctx->device);
+     }
+ }
+ 

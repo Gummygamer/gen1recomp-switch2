@@ -12,6 +12,8 @@ sd="${2:?Pass the stable-diffusion.cpp checkout}"
 out="${3:?Pass the output directory}"
 [[ "$(git -C "$dory" rev-parse HEAD)" == 98a74c97ea09ac72f6ceda1559808fc0a2f447ce ]]
 [[ "$(git -C "$sd" rev-parse HEAD)" == 532d2c15c430a785a712b2d94281f04e733008a4 ]]
+source ./gpu-build.sh
+ns2_apply_ggml_patch "$sd"
 # Source tree: the fork with ggml replaced by the image engine's copy.
 tree="$out/src"
 mkdir -p "$tree"
@@ -29,7 +31,7 @@ aarch64-none-elf-cmake -S "$tree" -B "$out/build" \
  -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 \
  -DGGML_BACKEND_DL=OFF -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
 cmake --build "$out/build" --target llama -j"${JOBS:-4}"
-aarch64-none-elf-g++ $CXXFLAGS $CPPFLAGS -std=c++17 -DGGML_MAX_NAME=160 -I. \
+aarch64-none-elf-g++ $CXXFLAGS $CPPFLAGS -std=c++17 -DGGML_MAX_NAME=160 -DNS2_GPU_BUILD="\"$NS2_GPU_BUILD\"" -I. \
  -I"$dory/include" -I"$sd/ggml/include" -I../love-nx/repo/luajit/src \
  -c native_text.cpp -o "$out/native_text.o"
 find "$out/build" -name 'libllama.a'

@@ -7,6 +7,7 @@
 //   ns2text.close()                         frees it (the image model can then load)
 // Prompts arrive already in the model's chat format; every call starts from
 // an empty KV cache, so conversation history lives in the prompt.
+#include <functional>
 #include <llama.h>
 #include <ggml-backend.h>
 extern "C" {
@@ -19,7 +20,9 @@ extern "C" {
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include <stdexcept>
 #include "native_model_slot.h"
+#include "native_gpu.h"
 
 std::atomic<int> ns2_model_slot{NS2_SLOT_FREE};
 void (*ns2_text_evict)()=nullptr;
@@ -41,28 +44,65 @@ static void quiet(ggml_log_level level,const char *text,void *){ if(level>=GGML_
 
 static int ready(lua_State *L){lua_pushboolean(L,exists(model_file()));return 1;}
 
-static void unload(){
+// Frees the model and context; the slot stays with the text model.
+static void free_model(){
  if(context){llama_free(context);context=nullptr;}
  if(model){llama_model_free(model);model=nullptr;}
  device.clear();
+}
+
+static void unload(){
+ free_model();
  ns2_slot_release(NS2_SLOT_TEXT);
 }
 
+static int open_loops=0;
+
 static bool load(bool gpu,int loops){
- if(gpu&&!ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU)) return false;
  llama_model_params mp=llama_model_default_params();
+ // Zero GPU layers alone still lets llama.cpp initialize accelerator backends.
+ static ggml_backend_dev_t cpu_only_devices[] = {nullptr};
+ if(!gpu) mp.devices=cpu_only_devices;
  mp.n_gpu_layers=gpu?-1:0;
+ fprintf(stderr,"[ns2text] Loading Dory on %s\n",gpu?"Vulkan":"CPU");
  mp.load_mode=LLAMA_LOAD_MODE_NONE; // Horizon has no mmap: plain reads
  llama_model_kv_override ov[2]; std::memset(ov,0,sizeof ov);
  if(loops>0){ov[0].tag=LLAMA_KV_OVERRIDE_TYPE_INT;std::strcpy(ov[0].key,"dory.num_loops");ov[0].val_i64=loops;mp.kv_overrides=ov;}
  model=llama_model_load_from_file(model_file(),mp);
  if(!model) return false;
  llama_context_params cp=llama_context_default_params();
+ if(!gpu){cp.offload_kqv=false;cp.op_offload=false;}
  cp.n_ctx=context_tokens; cp.n_batch=512; cp.n_threads=cpu_threads; cp.n_threads_batch=cpu_threads;
+ // Short GPU micro-batches keep every operation far inside the channel
+ // timeout (text_ubatch, dory_*_fits_timeout in LAWS.bend).
+ cp.n_ubatch=gpu?NS2_TEXT_GPU_UBATCH:512;
  context=llama_init_from_model(model,cp);
  if(!context){llama_model_free(model);model=nullptr;return false;}
  device=gpu?"vulkan":"cpu";
+ fprintf(stderr,"[ns2text] Dory ready on %s\n",device.c_str());
  return true;
+}
+
+// Host tests only: NS2_GPU_FAULT_TEST=load|generate makes the GPU step fail
+// as a lost device would, to exercise the CPU takeover.
+static bool test_fault(const char *where){
+ const char *e=std::getenv("NS2_GPU_FAULT_TEST");
+ return e&&std::strcmp(e,where)==0;
+}
+
+// GPU first when the proved device policy allows it; a GPU load that fails
+// is a GPU fault and the CPU loads instead.
+static bool load_any(int loops){
+ const bool present=ns2_gpu_present();
+ if(ns2_gpu_device(cpu_marker,present)==NS2_DEV_GPU){
+  ns2_gpu_event(NS2_EV_START);
+  bool ok=false;
+  try{ ok=!test_fault("load")&&load(true,loops); }catch(...){ ok=false; }
+  if(ok){ ns2_gpu_event(NS2_EV_FINISH); return true; }
+  free_model();
+  ns2_gpu_event(NS2_EV_FAULT);
+ }
+ return load(false,loops);
 }
 
 static void evict();
@@ -76,8 +116,10 @@ static int open_model(lua_State *L){
    else if(!exists(model_file())) error="Local text model is missing";
    else if(!ns2_slot_acquire(NS2_SLOT_TEXT)) error="Image model is loaded; close it first";
    else{
-    static bool init=false; if(!init){llama_log_set(quiet,nullptr);llama_backend_init();ns2_text_evict=evict;init=true;}
-    if(!(!exists(cpu_marker)&&load(true,loops))&&!load(false,loops)){unload();error="Local text model could not be loaded";}
+    static bool init=false;
+    if(!init){ns2_gpu_env();llama_log_set(quiet,nullptr);llama_backend_init();ns2_text_evict=evict;init=true;}
+    open_loops=loops;
+    if(!load_any(loops)){unload();error="Local text model could not be loaded";}
    }
   }
   name=device;
@@ -106,72 +148,113 @@ static const char *read_request(lua_State *L,Request &r){
  return nullptr;
 }
 
+enum RunStatus { RUN_OK, RUN_INVALID, RUN_FAULT };
+
+// One generation on the open model. RUN_INVALID: the request itself cannot be
+// answered (no device would do better); RUN_FAULT: the computation failed.
+// Optional per-piece observer: returns false to stop generating early.
+using Observer=std::function<bool(const char *,int)>;
+static RunStatus run(const Request &r,std::string &out,std::string &error,const Observer &observe){
+ const llama_vocab *vocab=llama_model_get_vocab(model);
+ llama_memory_clear(llama_get_memory(context),true);
+ int n=-llama_tokenize(vocab,r.prompt,(int)r.prompt_len,nullptr,0,true,true);
+ std::vector<llama_token> tokens(n>0?n:0);
+ if(n<=0||llama_tokenize(vocab,r.prompt,(int)r.prompt_len,tokens.data(),n,true,true)!=n){error="Tokenization failed";return RUN_INVALID;}
+ if(n+(int)r.max_tokens>context_tokens){error="Prompt too long for the context";return RUN_INVALID;}
+ // Sampling chain without the grammar; the grammar is checked lazily on
+ // the chosen token and only filters the whole vocabulary when it rejects
+ // it (checking every token every step made generation ~100x slower).
+ llama_sampler *grammar=nullptr;
+ if(r.grammar){
+  grammar=llama_sampler_init_grammar(vocab,r.grammar,"root");
+  if(!grammar){error="Invalid grammar";return RUN_INVALID;}
+ }
+ llama_sampler *chain=llama_sampler_chain_init(llama_sampler_chain_default_params());
+ llama_sampler_chain_add(chain,llama_sampler_init_penalties(llama_vocab_n_tokens(vocab),64,1.1f,0.0f,0.0f));
+ llama_sampler_chain_add(chain,llama_sampler_init_top_k(40));
+ llama_sampler_chain_add(chain,llama_sampler_init_top_p((float)r.top_p,1));
+ llama_sampler_chain_add(chain,llama_sampler_init_temp((float)r.temperature));
+ llama_sampler_chain_add(chain,llama_sampler_init_dist((uint32_t)r.seed));
+ RunStatus status=RUN_OK;
+ try{
+  const int n_vocab=llama_vocab_n_tokens(vocab);
+  std::vector<llama_token_data> candidates(n_vocab);
+  auto pick=[&](bool constrained)->llama_token{
+   const float *logits=llama_get_logits_ith(context,-1);
+   for(int i=0;i<n_vocab;i++) candidates[i]={i,logits[i],0.0f};
+   llama_token_data_array arr{candidates.data(),(size_t)n_vocab,-1,false};
+   if(constrained) llama_sampler_apply(grammar,&arr);
+   llama_sampler_apply(chain,&arr);
+   return arr.selected>=0?arr.data[arr.selected].id:-1;
+  };
+  if(device=="vulkan"&&test_fault("generate")) throw std::runtime_error("test fault");
+  // Prompt in n_batch-sized pieces, then one token at a time.
+  for(int i=0;status==RUN_OK&&i<n;i+=512){
+   int len=std::min(512,n-i);
+   if(llama_decode(context,llama_batch_get_one(tokens.data()+i,len))!=0){error="Prompt evaluation failed";status=RUN_FAULT;}
+  }
+  for(int produced=0;status==RUN_OK&&produced<(int)r.max_tokens;produced++){
+   llama_token t=pick(false);
+   if(grammar&&t>=0){
+    llama_token_data one{t,1.0f,0.0f};
+    llama_token_data_array single{&one,1,-1,false};
+    llama_sampler_apply(grammar,&single);
+    if(std::isinf(one.logit)&&one.logit<0) t=pick(true);
+   }
+   if(t<0){error="Sampling failed";status=RUN_INVALID;break;}
+   llama_sampler_accept(chain,t);
+   if(grammar) llama_sampler_accept(grammar,t);
+   if(llama_vocab_is_eog(vocab,t)) break;
+   char piece[256]; int m=llama_token_to_piece(vocab,t,piece,sizeof piece,0,false);
+   if(m>0){out.append(piece,m);if(observe&&!observe(piece,m)) break;}
+   if(llama_decode(context,llama_batch_get_one(&t,1))!=0){error="Decoding failed";status=RUN_FAULT;}
+  }
+ }catch(...){error="Text inference exception";status=RUN_FAULT;}
+ if(grammar) llama_sampler_free(grammar);
+ llama_sampler_free(chain);
+ return status;
+}
+
 static int generate(lua_State *L){
  Request r{};
  if(const char *bad=read_request(L,r)){lua_pushnil(L);lua_pushstring(L,bad);return 2;}
+ // params.on_piece(piece) streams each decoded piece; on_piece(nil) means the
+ // pieces so far are discarded (CPU retry). Returning false stops generation.
+ // Errors are contained by lua_pcall so they never unwind through C++ frames.
+ lua_settop(L,1);
+ lua_getfield(L,1,"on_piece");
+ const bool streaming=lua_isfunction(L,2);
+ auto notify=[&](const char *piece,int n)->bool{
+  lua_pushvalue(L,2);
+  if(piece) lua_pushlstring(L,piece,n); else lua_pushnil(L);
+  if(lua_pcall(L,1,1,0)!=0){lua_pop(L,1);return false;}
+  bool keep=!(lua_isboolean(L,-1)&&!lua_toboolean(L,-1));
+  lua_pop(L,1);return keep;
+ };
+ Observer observe;
+ if(streaming) observe=[&](const char *p,int n){return notify(p,n);};
  std::string out,error;
  try{
   std::unique_lock<std::mutex> lock(inference,std::try_to_lock);
   if(!lock.owns_lock()) error="Text inference busy";
   else if(!context) error="Text model is not open";
   else{
-   const llama_vocab *vocab=llama_model_get_vocab(model);
-   llama_memory_clear(llama_get_memory(context),true);
-   int n=-llama_tokenize(vocab,r.prompt,(int)r.prompt_len,nullptr,0,true,true);
-   std::vector<llama_token> tokens(n>0?n:0);
-   if(n<=0||llama_tokenize(vocab,r.prompt,(int)r.prompt_len,tokens.data(),n,true,true)!=n) error="Tokenization failed";
-   else if(n+(int)r.max_tokens>context_tokens) error="Prompt too long for the context";
-   else{
-    // Sampling chain without the grammar; the grammar is checked lazily on
-    // the chosen token and only filters the whole vocabulary when it rejects
-    // it (checking every token every step made generation ~100x slower).
-    llama_sampler *chain=llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler *grammar=nullptr;
-    if(r.grammar){
-     grammar=llama_sampler_init_grammar(vocab,r.grammar,"root");
-     if(!grammar) error="Invalid grammar";
-    }
-    llama_sampler_chain_add(chain,llama_sampler_init_penalties(llama_vocab_n_tokens(vocab),64,1.1f,0.0f,0.0f));
-    llama_sampler_chain_add(chain,llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(chain,llama_sampler_init_top_p((float)r.top_p,1));
-    llama_sampler_chain_add(chain,llama_sampler_init_temp((float)r.temperature));
-    llama_sampler_chain_add(chain,llama_sampler_init_dist((uint32_t)r.seed));
-    const int n_vocab=llama_vocab_n_tokens(vocab);
-    std::vector<llama_token_data> candidates(n_vocab);
-    auto pick=[&](bool constrained)->llama_token{
-     const float *logits=llama_get_logits_ith(context,-1);
-     for(int i=0;i<n_vocab;i++) candidates[i]={i,logits[i],0.0f};
-     llama_token_data_array arr{candidates.data(),(size_t)n_vocab,-1,false};
-     if(constrained) llama_sampler_apply(grammar,&arr);
-     llama_sampler_apply(chain,&arr);
-     return arr.selected>=0?arr.data[arr.selected].id:-1;
-    };
-    // Prompt in n_batch-sized pieces, then one token at a time.
-    for(int i=0;error.empty()&&i<n;i+=512){
-     int len=std::min(512,n-i);
-     if(llama_decode(context,llama_batch_get_one(tokens.data()+i,len))!=0) error="Prompt evaluation failed";
-    }
-    for(int produced=0;error.empty()&&produced<(int)r.max_tokens;produced++){
-     llama_token t=pick(false);
-     if(grammar&&t>=0){
-      llama_token_data one{t,1.0f,0.0f};
-      llama_token_data_array single{&one,1,-1,false};
-      llama_sampler_apply(grammar,&single);
-      if(std::isinf(one.logit)&&one.logit<0) t=pick(true);
-     }
-     if(t<0){error="Sampling failed";break;}
-     llama_sampler_accept(chain,t);
-     if(grammar) llama_sampler_accept(grammar,t);
-     if(llama_vocab_is_eog(vocab,t)) break;
-     char piece[256]; int m=llama_token_to_piece(vocab,t,piece,sizeof piece,0,false);
-     if(m>0) out.append(piece,m);
-     if(llama_decode(context,llama_batch_get_one(&t,1))!=0) error="Decoding failed";
-    }
-    if(grammar) llama_sampler_free(grammar);
-    llama_sampler_free(chain);
+   const int dev=device=="vulkan"?NS2_DEV_GPU:NS2_DEV_CPU;
+   // Recorded before the GPU works: a crash or hang here is counted next launch.
+   if(dev==NS2_DEV_GPU) ns2_gpu_event(NS2_EV_START);
+   RunStatus status=run(r,out,error,observe);
+   if(dev==NS2_DEV_GPU) ns2_gpu_event(status==RUN_FAULT?NS2_EV_FAULT:NS2_EV_FINISH);
+   if(status==RUN_FAULT&&ns2_gpu_after[dev][1]==NS2_ACT_RETRY_CPU){
+    fprintf(stderr,"[ns2text] %s on the GPU; answering on the CPU\n",error.c_str());
+    free_model(); out.clear(); error.clear();
+    if(streaming) notify(nullptr,0);
+    if(!load(false,open_loops)){free_model();error="Local text model could not be loaded";}
+    else status=run(r,out,error,observe);
    }
+   if(status!=RUN_OK&&error.empty()) error="Text generation failed";
+   if(status!=RUN_OK) out.clear();
   }
- }catch(...){error="Text inference exception";}
+ }catch(...){error="Text inference exception";out.clear();}
  if(!error.empty()){lua_pushnil(L);lua_pushstring(L,error.c_str());return 2;}
  lua_pushlstring(L,out.data(),out.size());return 1;
 }
