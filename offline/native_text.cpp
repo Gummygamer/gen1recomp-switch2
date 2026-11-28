@@ -1,8 +1,10 @@
-// LuaJIT C module for on-device text generation with NVIDIA Nemotron Labs
-// Dory 1.0 4B through llama.cpp (Dory fork, built on the image engine's ggml).
-// Used from LOVE worker threads by the Fakemon and NPC chat mods.
+// LuaJIT C module for on-device text generation through llama.cpp (Dory
+// fork, built on the image engine's ggml). The model is Qwen3.5 0.8B on the
+// CPU: Dory 1.0 4B on the Switch 2 GPU crashed the console on its first
+// request (system error, no log; 2026-11-27), and Dory is too slow on the CPU.
+// Used from LOVE worker threads by the Fakemon and NPC chat mods and Rillwright.
 //   ns2text.ready() -> bool                 model file present
-//   ns2text.open([loops]) -> "vulkan"|"cpu" loads the model (GPU first)
+//   ns2text.open([loops]) -> "vulkan"|"cpu" loads the model (loops: Dory only)
 //   ns2text.generate{prompt=, max_tokens=, temperature=, top_p=, seed=, grammar=} -> text
 //   ns2text.close()                         frees it (the image model can then load)
 // Prompts arrive already in the model's chat format; every call starts from
@@ -31,8 +33,13 @@ static std::mutex inference;
 static llama_model *model=nullptr;
 static llama_context *context=nullptr;
 static std::string device;
-static const char *model_path="sdmc:/switch/gen1recomp/models/dory1.0-4b-q5_k_m.gguf";
-static const char *cpu_marker="sdmc:/switch/gen1recomp/models/dory.cpu-only";
+static const char *model_path="sdmc:/switch/gen1recomp/models/qwen3.5-0.8b-q4_k_m.gguf";
+static const char *cpu_marker="sdmc:/switch/gen1recomp/models/text.cpu-only";
+// GPU text generation stays off until the Switch 2 crash is understood; the
+// GPU policy below still applies if a build turns it back on.
+#ifndef NS2_TEXT_GPU
+#define NS2_TEXT_GPU 0
+#endif
 static const int cpu_threads=4;
 static const int context_tokens=4096;
 
@@ -64,7 +71,7 @@ static bool load(bool gpu,int loops){
  static ggml_backend_dev_t cpu_only_devices[] = {nullptr};
  if(!gpu) mp.devices=cpu_only_devices;
  mp.n_gpu_layers=gpu?-1:0;
- fprintf(stderr,"[ns2text] Loading Dory on %s\n",gpu?"Vulkan":"CPU");
+ fprintf(stderr,"[ns2text] Loading text model on %s\n",gpu?"Vulkan":"CPU");
  mp.load_mode=LLAMA_LOAD_MODE_NONE; // Horizon has no mmap: plain reads
  llama_model_kv_override ov[2]; std::memset(ov,0,sizeof ov);
  if(loops>0){ov[0].tag=LLAMA_KV_OVERRIDE_TYPE_INT;std::strcpy(ov[0].key,"dory.num_loops");ov[0].val_i64=loops;mp.kv_overrides=ov;}
@@ -79,7 +86,7 @@ static bool load(bool gpu,int loops){
  context=llama_init_from_model(model,cp);
  if(!context){llama_model_free(model);model=nullptr;return false;}
  device=gpu?"vulkan":"cpu";
- fprintf(stderr,"[ns2text] Dory ready on %s\n",device.c_str());
+ fprintf(stderr,"[ns2text] Text model ready on %s\n",device.c_str());
  return true;
 }
 
@@ -93,8 +100,8 @@ static bool test_fault(const char *where){
 // GPU first when the proved device policy allows it; a GPU load that fails
 // is a GPU fault and the CPU loads instead.
 static bool load_any(int loops){
- const bool present=ns2_gpu_present();
- if(ns2_gpu_device(cpu_marker,present)==NS2_DEV_GPU){
+ const bool present=NS2_TEXT_GPU&&ns2_gpu_present();
+ if(present&&ns2_gpu_device(cpu_marker,present)==NS2_DEV_GPU){
   ns2_gpu_event(NS2_EV_START);
   bool ok=false;
   try{ ok=!test_fault("load")&&load(true,loops); }catch(...){ ok=false; }

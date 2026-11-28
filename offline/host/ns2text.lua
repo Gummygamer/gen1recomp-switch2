@@ -1,4 +1,7 @@
 -- Host stand-in for the Switch 2 native ns2text module (Dory via dory-cli).
+-- The console now runs Qwen3.5 0.8B on the CPU and the mods send its prompt
+-- format; for a matching host run, load the real bridge built from
+-- native_text.cpp with NS2TEXT_MODEL set to that GGUF (llm-evaluation.json).
 -- Implements the same interface the Fakemon and NPC chat mods expect:
 --   ready()        -> boolean
 --   open(loops)    -> (device_string, nil) or (nil, err)

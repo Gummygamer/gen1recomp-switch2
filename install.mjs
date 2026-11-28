@@ -38,7 +38,7 @@ const allowed = new Set([
   'switch/gen1recomp/pokemon-love2d/imports/leafgreen-1.1.gba',
   // On-device models (package.py --local-ai): sprites and text.
   'switch/gen1recomp/models/form-sprites-q8_0.gguf',
-  'switch/gen1recomp/models/dory1.0-4b-q5_k_m.gguf',
+  'switch/gen1recomp/models/qwen3.5-0.8b-q4_k_m.gguf',
 ]);
 const hash = p => {
   const h = crypto.createHash('sha256'), fd = fs.openSync(p, 'r'), buf = Buffer.alloc(8 << 20);

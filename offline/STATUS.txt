@@ -1,5 +1,20 @@
 On-device AI for the Switch 2 port (LeafGreen): status
 
+Text model switched to Qwen3.5 0.8B on the CPU (2026-11-28). With the IGPU
+fix (NRO c866c2ba) Dory loaded on Vulkan, then the first GPU request ended in
+a Switch 2 system error, in Gen1Recomp and in Rillwright alike: both card logs
+stop at "[ns2text] Dory ready on vulkan" and models/gpu-state read
+"failed=0 unfinished=1" (load finished, first request never did, nothing
+printed, so no fault reached ggml or the bridge). The cause is below the app
+(NVK/OunceVK/system) and was not diagnosed. native_text.cpp now builds with
+NS2_TEXT_GPU=0 and loads models/qwen3.5-0.8b-q4_k_m.gguf (unsloth GGUF,
+local-models.json) with 4 CPU threads; the mods send Qwen's ChatML with an
+empty think block, and the Fakemon grammar limits base_species to the
+running game's species (non-Kanto for regional forms). Small-model
+comparison: llm-evaluation.json (cpu_small_models_2026_11_28). The sprite
+model still tries the GPU first; whether it hits the same crash is unknown.
+Speed on the console is not measured.
+
 Text: NVIDIA Nemotron Labs Dory 1.0 4B (Q5_K_M) through llama.cpp (Dory fork
 98a74c97, ggml-org/llama.cpp#30306), built on stable-diffusion.cpp's ggml so the
 NRO carries one ggml with the OunceVK Vulkan backend. native_text.cpp = ns2text.

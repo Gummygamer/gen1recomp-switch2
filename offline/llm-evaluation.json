@@ -14,5 +14,16 @@
   "native_bridge_end_to_end": "ns2text (same C++ as the console) on Vulkan through the mods' Lua adapter: form design + NPC reply in 18 s wall including model load, 1.2 GB host RSS. With the grammar applied to every vocabulary entry first it took 2043 s; lazy grammar checking fixed it.",
   "switch2_estimate": "Generation is bandwidth-bound: ~100 GB/s unified memory vs 336 GB/s here suggests ~10 tok/s at 1 loop, i.e. ~35 s per Fakemon and ~4 s per NPC reply. Not measured on hardware.",
   "guards": "GBNF schema grammar built from the live game's types/moves/species; Gen 3 validation; at most two off-type coverage moves; Kanto natives rejected as Kanto regional forms with one immediate retry; template markers in player text neutralised",
-  "settings": "1 loop, ChatML with thinking off, top-k 40, top-p 0.9, repeat penalty 1.1"
+  "settings": "1 loop, ChatML with thinking off, top-k 40, top-p 0.9, repeat penalty 1.1",
+  "cpu_small_models_2026_11_28": {
+    "setup": "Host CPU, 4 threads (the bridge's cpu_threads), llama.cpp Dory fork 98a74c97, the mods' current requests (evaluate-llm.lua dump/check), seed 3, top-k 40, top-p 0.9, repeat penalty 1.1",
+    "qwen3.5-0.8b-q4_k_m": "selected. ~300 tok/s prompt, ~38 tok/s generation; Fakemon 13-15 s, NPC reply 1-2 s; all 6 cases pass; refused to heal/give items. Invented base species (REXES, VOID) until base_species was limited to the game's species by the grammar; then all forms name real species. Designs are weaker than Dory's (odd movesets).",
+    "lfm2.5-1.2b-instruct-q4_k_m": "rejected: ~175 tok/s prompt, ~31 tok/s generation; empty NPC replies with ChatML; forms named invented species",
+    "llama-3.2-1b-instruct-q4_k_m": "rejected: ~150/25 tok/s; NPC offered the player Elixirs (claims game state)",
+    "gemma-3-1b-it-q4_k_m": "rejected: ~125/24 tok/s; one form named no base species",
+    "granite-4.0-h-1b-q4_k_m": "not completed: 2.5 tok/s generation in this llama.cpp build",
+    "lfm3-1.7b-q4_k_m": "cannot load: architecture lfm3 unknown to the pinned llama.cpp fork",
+    "native_bridge_end_to_end": "ns2text (same C++ as the console, NS2_TEXT_GPU=0) with Qwen3.5 0.8B: form design + NPC reply in 17.8 s wall including model load, 0.84 GB RSS, 4 threads",
+    "switch2": "Not measured on hardware. The Switch 2's Cortex-A78C cores are slower than this host; expect several times these times."
+  }
 }

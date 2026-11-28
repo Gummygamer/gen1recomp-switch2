@@ -87,17 +87,18 @@ launch replaces it. No SmileBASIC bootstrap change is required.
 
 ## On-device AI (experimental, LeafGreen)
 
-A separate build links two local models into the NRO and runs them on the
-Switch 2 GPU through OunceVK (CPU fallback), with no network:
+A separate build links two local models into the NRO, with no network:
 
-- **NVIDIA Nemotron Labs Dory 1.0 4B** writes Fakemon (names, Gen 3 types,
-  stats, moves, dex text) and answers NPC chat.
+- **Qwen3.5 0.8B** (Q4_K_M) writes Fakemon (names, Gen 3 types, stats, moves,
+  dex text) and answers NPC chat, on the CPU. It replaced NVIDIA Nemotron
+  Labs Dory 1.0 4B: Dory's first request on the Switch 2 GPU ended in a system
+  error, and on the CPU it was too slow to finish a creature.
 - **A merged DreamShaper 8 + pixel-sprite + LCM model** draws each creature's
-  front and back battle sprites, using the real ROM sprites of a
-  Dory-chosen "body double" as the pose reference.
+  front and back battle sprites on the GPU through OunceVK (CPU fallback), using the real ROM sprites of a
+  model-chosen "body double" as the pose reference.
 
 Each map's last Fakemon is a Kanto regional form or a past/future paradox
-form of a species Dory picks. The map the player is on is generated first, and
+form of a species the text model picks. The map the player is on is generated first, and
 a map borrows creatures already made for other maps as soon as it is entered,
 so its wild encounters are Fakemon before its own pair is ready. Decision rules
 (model residency, artwork source, text route, sprite publishing, GPU/CPU
@@ -108,15 +109,16 @@ tables the code calls.
 
 GPU use is recorded per build in `switch/gen1recomp/models/gpu-state`. A GPU
 fault, or three GPU attempts that never finished, switch that build to the
-CPU; a new build tries the GPU again. `models/dory.cpu-only` and
-`models/form-sprites.cpu-only` still force the CPU by hand.
+CPU; a new build tries the GPU again. `models/form-sprites.cpu-only` still
+forces the sprite model onto the CPU by hand. The text model never uses the
+GPU in this build (`NS2_TEXT_GPU=0` in `native_text.cpp`).
 
 ```sh
 node offline/build-policy.mjs            # prove laws, regenerate tables
 # offline/build-native.sh (IMAGE_GPU=1), offline/build-native-text.sh,
 # offline/build-linked.sh, then:
 python3 package.py --local-ai <nro> --image-model <form-sprites-q8_0.gguf> \
-  --text-model <NVIDIA-Nemotron-Labs-Dory1.0-4B-Q5_K_M.gguf>
+  --text-model <Qwen3.5-0.8B-Q4_K_M.gguf>
 ```
 
 The installer then also writes `switch/gen1recomp/models/` (about 5.5 GB).

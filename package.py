@@ -21,7 +21,7 @@ def sha256(path):
 # On-device models for --local-ai (see offline/local-models.json).
 MODELS = {
     "form-sprites-q8_0.gguf": "f1acc41317b3355152cde4c8a6fb83eb0b6500808fbd0d701856c3e8f3ce8154",
-    "dory1.0-4b-q5_k_m.gguf": "96080be49ffd67b916018b7bdef8c484762576fb52780e10ab98ac4978a660e0",
+    "qwen3.5-0.8b-q4_k_m.gguf": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
 }
 # Mods bundled with the local-AI build: committed checkouts of these repos.
 LOCAL_AI_MODS = {"fakemon": "nvidia_fakemon", "npc-chat": "nim_npc_chat"}
@@ -136,12 +136,12 @@ if __name__ == "__main__":
     parser.add_argument("--local-ai", type=pathlib.Path, metavar="NRO",
                         help="NRO from offline/build-linked.sh (image + text models linked)")
     parser.add_argument("--image-model", type=pathlib.Path, help="form-sprites-q8_0.gguf")
-    parser.add_argument("--text-model", type=pathlib.Path, help="Dory 1.0 4B Q5_K_M GGUF")
+    parser.add_argument("--text-model", type=pathlib.Path, help="Qwen3.5 0.8B Q4_K_M GGUF")
     args = parser.parse_args()
     local_ai = None
     if args.local_ai:
         if not (args.image_model and args.text_model):
             parser.error("--local-ai needs --image-model and --text-model")
         local_ai = {"nro": args.local_ai, "form-sprites-q8_0.gguf": args.image_model,
-                    "dory1.0-4b-q5_k_m.gguf": args.text_model}
+                    "qwen3.5-0.8b-q4_k_m.gguf": args.text_model}
     package(args.leafgreen_zip, local_ai)
