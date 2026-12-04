@@ -23,7 +23,12 @@ for entry in "$dory"/*; do
 done
 ln -sfn "$sd/ggml" "$tree/ggml"
 # GGML_MAX_NAME must match stable-diffusion.cpp's ggml (ggml_tensor layout).
-flags="-I$PWD/compat -DGGML_MAX_NAME=160"
+# Passing CMAKE_C(XX)_FLAGS replaces the devkit toolchain's own flags, so they
+# are restored first. Without -mtp=soft a thread_local reads tpidr_el0, which
+# Horizon leaves at 0: sd's first API call (sd_ctx_opt_create) wrote to
+# address 0x610 and the console closed the app (Dec 1, no log possible).
+abi="$CXXFLAGS -D__SWITCH__ -D__SWITCH2__"
+flags="$abi -I$PWD/compat -DGGML_MAX_NAME=160"
 aarch64-none-elf-cmake -S "$tree" -B "$out/build" \
  -DCMAKE_USER_MAKE_RULES_OVERRIDE="$PWD/object-names.cmake" \
  -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF \

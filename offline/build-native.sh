@@ -10,7 +10,12 @@ source ./gpu-build.sh
 ns2_apply_ggml_patch "$source_dir"
 # IMAGE_GPU=1 adds ggml-vulkan on OunceVK (NVK); GLSLC must run on the build host.
 gpu=()
-cxxflags="-I$PWD/compat"
+# Passing CMAKE_C(XX)_FLAGS replaces the devkit toolchain's own flags, so they
+# are restored first. Without -mtp=soft a thread_local reads tpidr_el0, which
+# Horizon leaves at 0: sd's first API call (sd_ctx_opt_create) wrote to
+# address 0x610 and the console closed the app (Dec 1, no log possible).
+abi="$CXXFLAGS -D__SWITCH__ -D__SWITCH2__"
+cxxflags="$abi -I$PWD/compat"
 build=../build/image
 if [[ "${IMAGE_GPU:-0}" == 1 ]]; then
  build=${IMAGE_BUILD_DIR:-../build/image-vulkan}
@@ -28,7 +33,7 @@ aarch64-none-elf-cmake -S "$source_dir" -B "$build" "${gpu[@]}" \
  -DCMAKE_USER_MAKE_RULES_OVERRIDE="$PWD/object-names.cmake" \
  -DSD_BUILD_EXAMPLES=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF \
  -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 \
- -DGGML_BACKEND_DL=OFF -DCMAKE_CXX_FLAGS="$cxxflags"
+ -DGGML_BACKEND_DL=OFF -DCMAKE_C_FLAGS="${CFLAGS} -D__SWITCH__ -D__SWITCH2__" -DCMAKE_CXX_FLAGS="$cxxflags"
 cmake --build "$build" -j"${JOBS:-4}"
 aarch64-none-elf-g++ $CXXFLAGS $CPPFLAGS -std=c++17 -DNS2_GPU_BUILD="\"$NS2_GPU_BUILD\"" \
  -I"$source_dir/include" -I"$source_dir/ggml/include" -I../love-nx/repo/luajit/src \

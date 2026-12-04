@@ -25,6 +25,7 @@ extern "C" {
 #include <stdexcept>
 #include "native_model_slot.h"
 #include "native_gpu.h"
+#include "native_trace.h"
 
 std::atomic<int> ns2_model_slot{NS2_SLOT_FREE};
 void (*ns2_text_evict)()=nullptr;
@@ -59,6 +60,7 @@ static void free_model(){
 }
 
 static void unload(){
+ if(model) ns2_trace("ns2text","Unloading text model");
  free_model();
  ns2_slot_release(NS2_SLOT_TEXT);
 }
@@ -71,7 +73,7 @@ static bool load(bool gpu,int loops){
  static ggml_backend_dev_t cpu_only_devices[] = {nullptr};
  if(!gpu) mp.devices=cpu_only_devices;
  mp.n_gpu_layers=gpu?-1:0;
- fprintf(stderr,"[ns2text] Loading text model on %s\n",gpu?"Vulkan":"CPU");
+ ns2_trace("ns2text","Loading text model on %s",gpu?"Vulkan":"CPU");
  mp.load_mode=LLAMA_LOAD_MODE_NONE; // Horizon has no mmap: plain reads
  llama_model_kv_override ov[2]; std::memset(ov,0,sizeof ov);
  if(loops>0){ov[0].tag=LLAMA_KV_OVERRIDE_TYPE_INT;std::strcpy(ov[0].key,"dory.num_loops");ov[0].val_i64=loops;mp.kv_overrides=ov;}
@@ -86,7 +88,7 @@ static bool load(bool gpu,int loops){
  context=llama_init_from_model(model,cp);
  if(!context){llama_model_free(model);model=nullptr;return false;}
  device=gpu?"vulkan":"cpu";
- fprintf(stderr,"[ns2text] Text model ready on %s\n",device.c_str());
+ ns2_trace("ns2text","Text model ready on %s",device.c_str());
  return true;
 }
 
@@ -196,10 +198,12 @@ static RunStatus run(const Request &r,std::string &out,std::string &error,const 
   };
   if(device=="vulkan"&&test_fault("generate")) throw std::runtime_error("test fault");
   // Prompt in n_batch-sized pieces, then one token at a time.
+  ns2_trace("ns2text","Prompt: %d tokens",n);
   for(int i=0;status==RUN_OK&&i<n;i+=512){
    int len=std::min(512,n-i);
    if(llama_decode(context,llama_batch_get_one(tokens.data()+i,len))!=0){error="Prompt evaluation failed";status=RUN_FAULT;}
   }
+  ns2_trace("ns2text","Prompt evaluated");
   for(int produced=0;status==RUN_OK&&produced<(int)r.max_tokens;produced++){
    llama_token t=pick(false);
    if(grammar&&t>=0){
@@ -249,7 +253,12 @@ static int generate(lua_State *L){
    const int dev=device=="vulkan"?NS2_DEV_GPU:NS2_DEV_CPU;
    // Recorded before the GPU works: a crash or hang here is counted next launch.
    if(dev==NS2_DEV_GPU) ns2_gpu_event(NS2_EV_START);
+   ns2_trace("ns2text","Request start: prompt %zu bytes, max %d tokens, grammar %s",
+             r.prompt_len,(int)r.max_tokens,r.grammar?"yes":"no");
    RunStatus status=run(r,out,error,observe);
+   ns2_trace("ns2text","Request end: %s, %zu bytes out%s%s",
+             status==RUN_OK?"ok":status==RUN_INVALID?"invalid":"fault",out.size(),
+             error.empty()?"":", ",error.c_str());
    if(dev==NS2_DEV_GPU) ns2_gpu_event(status==RUN_FAULT?NS2_EV_FAULT:NS2_EV_FINISH);
    if(status==RUN_FAULT&&ns2_gpu_after[dev][1]==NS2_ACT_RETRY_CPU){
     fprintf(stderr,"[ns2text] %s on the GPU; answering on the CPU\n",error.c_str());

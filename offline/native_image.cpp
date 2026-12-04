@@ -17,6 +17,8 @@ extern "C" {
 #include <ggml-backend.h>
 #include "native_model_slot.h"
 #include "native_gpu.h"
+#include "native_trace.h"
+#include "native_crash.h"
 static std::mutex inference;
 static sd_ctx_t *context=nullptr;
 static std::string active_backend;
@@ -29,18 +31,55 @@ static int ready(lua_State *L) {
  struct stat st; lua_pushboolean(L,stat(model_path,&st)==0 && S_ISREG(st.st_mode) && st.st_size>0); return 1;
 }
 
+static void sd_log(enum sd_log_level_t level,const char *text,void *) {
+ if(level<SD_LOG_INFO||!text) return;
+ std::string line(text);
+ while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+ if(!line.empty()) ns2_trace("ns2image","sd: %s",line.c_str());
+}
+
+// Each stage change and each counted step (sampling steps, decode tiles).
+static void sd_stage(const sd_generation_progress_t *p,void *) {
+ static std::string last;
+ if(!p) return;
+ const char *stage=p->stage?p->stage:"?";
+ if(last!=stage||(p->total>0&&p->total<=64)) {
+  last=stage;
+  ns2_trace("ns2image","Stage %s %lld/%lld %s%s%s",stage,(long long)p->completed,(long long)p->total,
+            p->unit?p->unit:"",p->detail&&*p->detail?" ":"",p->detail?p->detail:"");
+ }
+}
+
 static sd_ctx_t *load(const char *backend) {
- sd_ctx_opt_t *opt=sd_ctx_opt_create(); if(!opt) return nullptr;
+ ns2_trace("ns2image","Loading sprite model on %s",backend);
+ static bool logging=false;
+ if(!logging){sd_set_log_callback(sd_log,nullptr);logging=true;}
+ ns2_trace("ns2image","Log callback set; creating options");
+ sd_ctx_opt_t *opt=sd_ctx_opt_create();
+ if(!opt){ns2_trace("ns2image","Options could not be created");return nullptr;}
  std::unique_ptr<sd_opt_t,decltype(&sd_opt_free)> owner(opt,sd_opt_free);
  bool cpu=std::strcmp(backend,"cpu")==0;
- bool ok=sd_opt_set_string(opt,"model_path",model_path)==SD_STATUS_OK &&
-  sd_opt_set_string(opt,"backend",backend)==SD_STATUS_OK &&
-  sd_opt_set_string(opt,"params_backend",backend)==SD_STATUS_OK &&
-  sd_opt_set_bool(opt,"enable_mmap",false)==SD_STATUS_OK &&
-  sd_opt_set_bool(opt,"flash_attn",true)==SD_STATUS_OK &&
-  (!cpu || sd_opt_set_int(opt,"n_threads",cpu_threads)==SD_STATUS_OK);
+ // One trace per option: a Dec 1 console run died between "Loading sprite
+ // model" and "creating context" with 8.4 GB of heap free.
+ auto step=[&](const char *key,sd_status_t status){
+  ns2_trace("ns2image","Option %s: %d",key,(int)status);
+  return status==SD_STATUS_OK;
+ };
+ bool ok=step("model_path",sd_opt_set_string(opt,"model_path",model_path)) &&
+  step("backend",sd_opt_set_string(opt,"backend",backend)) &&
+  step("params_backend",sd_opt_set_string(opt,"params_backend",backend)) &&
+  step("enable_mmap",sd_opt_set_bool(opt,"enable_mmap",false)) &&
+  step("flash_attn",sd_opt_set_bool(opt,"flash_attn",true)) &&
+  (!cpu || step("n_threads",sd_opt_set_int(opt,"n_threads",cpu_threads)));
  sd_ctx_t *ctx=nullptr;
- if(ok && sd_ctx_create(opt,&ctx)==SD_STATUS_OK) return ctx;
+ ns2_trace("ns2image","Options %s; creating context",ok?"set":"refused");
+ if(ok && sd_ctx_create(opt,&ctx)==SD_STATUS_OK) {
+  sd_set_generation_progress_callback(ctx,sd_stage,nullptr);
+  ns2_trace("ns2image","Sprite model ready on %s",backend);
+  return ctx;
+ }
+ const char *d=sd_get_last_error();
+ ns2_trace("ns2image","Sprite model failed on %s: %s",backend,d?d:"unknown");
  return nullptr;
 }
 
@@ -49,7 +88,10 @@ static sd_ctx_t *load(const char *backend) {
 static sd_ctx_t *load_any() {
  ns2_gpu_env();
  const bool present=ns2_gpu_present();
- if(ns2_gpu_device(cpu_marker,present)==NS2_DEV_GPU) {
+ const int dev=ns2_gpu_device(cpu_marker,present);
+ ns2_trace("ns2image","GPU listed: %s; CPU marker: %s; using %s",present?"yes":"no",
+           ns2_file_exists(cpu_marker)?"yes":"no",dev==NS2_DEV_GPU?"GPU":"CPU");
+ if(dev==NS2_DEV_GPU) {
   ns2_gpu_event(NS2_EV_START);
   sd_ctx_t *ctx=nullptr;
   try { ctx=load("vulkan0"); } catch(...) { ctx=nullptr; }
@@ -66,6 +108,7 @@ static int open_model(lua_State *L) {
  std::string name,error;
  try {
   std::lock_guard<std::mutex> lock(inference);
+  if(!context) ns2_trace("ns2image","Open: slot=%d (evicts a resident text model)",ns2_model_slot.load());
   // Evicts a resident text model first (proved slot policy).
   if(!context && !ns2_slot_acquire(NS2_SLOT_IMAGE)) error="Model slot unavailable";
   else if(!context) {
@@ -80,7 +123,7 @@ static int open_model(lua_State *L) {
 
 static int close_model(lua_State *) {
  std::lock_guard<std::mutex> lock(inference);
- if(context){sd_ctx_free(context);context=nullptr;active_backend.clear();ns2_slot_release(NS2_SLOT_IMAGE);}
+ if(context){ns2_trace("ns2image","Closing sprite model");sd_ctx_free(context);context=nullptr;active_backend.clear();ns2_slot_release(NS2_SLOT_IMAGE);}
  return 0;
 }
 
@@ -164,7 +207,11 @@ static int generate(lua_State *L) {
    const int dev=active_backend=="cpu"?NS2_DEV_CPU:NS2_DEV_GPU;
    // Recorded before the GPU works: a crash or hang here is counted next launch.
    if(dev==NS2_DEV_GPU) ns2_gpu_event(NS2_EV_START);
+   ns2_trace("ns2image","View start on %s: %dpx, %d steps, %s, strength %.2f",
+             active_backend.c_str(),(int)r.size,(int)r.steps,r.sampler,(double)r.strength);
    ViewStatus status=run_view(r,pixels,error);
+   ns2_trace("ns2image","View end: %s%s%s",status==VIEW_OK?"ok":status==VIEW_INVALID?"invalid":"fault",
+             error.empty()?"":", ",error.c_str());
    if(dev==NS2_DEV_GPU) ns2_gpu_event(status==VIEW_FAULT?NS2_EV_FAULT:NS2_EV_FINISH);
    if(status==VIEW_FAULT&&ns2_gpu_after[dev][1]==NS2_ACT_RETRY_CPU) {
     std::fprintf(stderr,"[ns2image] %s on the GPU; drawing on the CPU\n",error.c_str());
