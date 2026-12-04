@@ -5,10 +5,13 @@ package.path = 'fakemon/?.lua;offline/?.lua;' .. package.path
 local cli, model, cache, out, backendName, threads, specFile = unpack(arg)
 assert(cli and model and cache and out and backendName and threads, 'missing arguments')
 local forms = require('forms')
--- Optional overrides for recipe experiments: FORMS_CANVAS, FORMS_SCALE, FORMS_STEPS, SD_EXTRA.
-for k, env in pairs({ canvas = 'FORMS_CANVAS', scale = 'FORMS_SCALE', steps = 'FORMS_STEPS' }) do
+-- Optional overrides for recipe experiments: FORMS_CANVAS, FORMS_SCALE, FORMS_STEPS,
+-- FORMS_CFG, FORMS_STRENGTH, FORMS_BACK_STRENGTH, FORMS_SAMPLER, SD_EXTRA.
+for k, env in pairs({ canvas = 'FORMS_CANVAS', scale = 'FORMS_SCALE', steps = 'FORMS_STEPS', cfg = 'FORMS_CFG',
+                      strength = 'FORMS_STRENGTH', backStrength = 'FORMS_BACK_STRENGTH' }) do
   if os.getenv(env) then forms.SETTINGS[k] = tonumber(os.getenv(env)) end
 end
+if os.getenv('FORMS_SAMPLER') then forms.SETTINGS.sampler = os.getenv('FORMS_SAMPLER') end
 local extra = os.getenv('SD_EXTRA') or ''
 local img = require('form_sprites')
 local function q(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end

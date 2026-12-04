@@ -1,5 +1,39 @@
 On-device AI for the Switch 2 port (LeafGreen): status
 
+Models on the PC over the hotspot (2026-12-04). Both models now run on the
+laptop's RTX 3060 and the console reaches them over the ns2jb offline hotspot
+(laptop 10.77.22.1). ai-server/ns2ai.py is a stdlib gateway on port 8765 that
+starts and supervises, on loopback only: Dory 1.0 4B Q5_K_M (Dory llama.cpp
+fork llama-server, CUDA, 1 loop, ctx 4096) and the sprite model
+form-sprites-q8_0.gguf (stable-diffusion.cpp 532d2c15 sd-server, CUDA, weights
+resident on the GPU). It answers only loopback and 10.77.22.0/24; no auth.
+native_remote.cpp replaces native_text.cpp/native_image.cpp in the NRO
+(build-remote.sh, link-runtime.cmake NS2_AI_REMOTE): ns2text and ns2image keep
+their Lua API (ready/open/generate/close, on_piece streaming) and speak a small
+HTTP protocol to the gateway; the address is the first line of
+sdmc:/switch/gen1recomp/ai-server.txt (package.py --remote-ai writes
+10.77.22.1:8765). No model code or model files go to the console; the NRO is
+24.8 MB. The Fakemon and NPC chat mods are back on Dory's prompt (thinking
+off, one loop) and keep the ROM-species grammar; Rillwright's Switch port is
+back on its Dory prompt (thinking on) and its installer pins the remote NRO.
+Host-measured through the real client and gateway: Dory replies in ~0.4 s
+(~48 tok/s); a sprite view takes 7-8 s, ~15 s per creature. Both models are
+resident together (5.2 of 5.8 GB VRAM); the little VRAM Dory leaves makes
+sd-server run segmented, so a view alone would be ~2x faster. Hardware
+network path (console -> laptop:8765) not yet tested; the laptop's ufw may need
+"allow in on wlp0s20f3 from 10.77.22.0/24 to any port 8765 proto tcp".
+
+Image model re-checked for the PC (2026-12-04). Without the console's limits,
+the same DreamShaper 8 + pksp768 LoRA without LCM, f16, was compared with the
+current LCM merge on six forms through forms.lua (evaluate-forms.lua, CUDA):
+A current q8 LCM 8 steps CFG 1.5; B no-LCM Euler a 25 steps CFG 7; C no-LCM
+DPM++2M 20 steps CFG 5. All 18 forms published in each. A gave the cleanest
+silhouettes and the most consistent front/back pairs; B and C followed some
+prompts more literally (the leaf bear) but added stray colours and noisy
+edges (Sneasel and Absol backs, Treecko front) at ~2x the time. Kept A.
+Larger families (SDXL) are not an option on this GPU next to Dory (6 GB) and
+the sprite LoRA is SD 1.5-only.
+
 Text model switched to Qwen3.5 0.8B on the CPU (2026-11-28). With the IGPU
 fix (NRO c866c2ba) Dory loaded on Vulkan, then the first GPU request ended in
 a Switch 2 system error, in Gen1Recomp and in Rillwright alike: both card logs

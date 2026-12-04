@@ -32,7 +32,11 @@ def committed(name):
         raise ValueError(f"{name} has uncommitted changes")
     return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
-def package(rom_zip=None, local_ai=None):
+# --remote-ai: the models run on the PC (offline/ai-server/ns2ai.py) and the
+# console reaches them over the offline hotspot; the card gets no model files.
+REMOTE_SERVER = "10.77.22.1:8765"
+
+def package(rom_zip=None, local_ai=None, remote_ai=None):
     for name, (_, pin) in SOURCES.items():
         actual = subprocess.check_output(["git", "-C", str(ROOT / name), "rev-parse", "HEAD"], text=True).strip()
         # love-nx may carry this port's runtime patches committed on top of the pin.
@@ -40,11 +44,11 @@ def package(rom_zip=None, local_ai=None):
             ["git", "-C", str(ROOT / name), "merge-base", "--is-ancestor", pin, actual]).returncode == 0)
         if not on_pin:
             raise ValueError(f"unexpected {name} source: {actual}")
-    nro = local_ai["nro"] if local_ai else ROOT / "dist/gen1recomp.nro"
+    nro = remote_ai or (local_ai["nro"] if local_ai else ROOT / "dist/gen1recomp.nro")
     header = nro.read_bytes()[:128]
     assert header[16:20] == b"NRO0", "not an NRO"
     assert struct.unpack_from("<I", header, 24)[0] <= nro.stat().st_size
-    linkmap = (ROOT / "build/runtime.map").read_text()
+    linkmap = (ROOT / ("build/runtime-remote.map" if remote_ai else "build/runtime.map")).read_text()
     assert "/libounce/lib/libounce.a" in linkmap
     assert "/switch2/lib/libouncevk-gl.a" in linkmap
     assert "/libnx/lib/" not in linkmap, "Switch 1 runtime linked"
@@ -52,6 +56,9 @@ def package(rom_zip=None, local_ai=None):
     if local_ai:
         assert "libllama.a" in linkmap and "libstable-diffusion.a" in linkmap, "local AI not linked"
         assert "libggml-vulkan.a" in linkmap, "GPU backend not linked"
+    if remote_ai:
+        assert "native_remote.cpp" in linkmap, "remote AI client not linked"
+        assert "libllama.a" not in linkmap and "libstable-diffusion.a" not in linkmap
 
     dest = ROOT / "dist/sd/switch/gen1recomp"
     dest.mkdir(parents=True, exist_ok=True)
@@ -77,14 +84,17 @@ def package(rom_zip=None, local_ai=None):
             "version": "Switch2-local-0.1", "gitCommitFull": SOURCES["game"][1],
             "target": "Switch2-libounce", "voxelCommit": SOURCES["voxel"][1],
         }
-        if local_ai:
+        if local_ai or remote_ai:
             for name, mod in LOCAL_AI_MODS.items():
                 info[mod + "Commit"] = committed(name)
                 for path in sorted((ROOT / name).rglob("*")):
                     rel = path.relative_to(ROOT / name)
                     if path.is_file() and not any(p.startswith(".") or p == "tests" for p in rel.parts):
                         out.write(path, f"mods/{mod}/" + rel.as_posix())
-            info["localModels"] = MODELS
+            if local_ai:
+                info["localModels"] = MODELS
+            else:
+                info["aiServer"] = REMOTE_SERVER
         out.writestr("build-info.json", json.dumps(info, indent=2))
     temp.replace(love)
     with zipfile.ZipFile(love) as z:
@@ -92,7 +102,7 @@ def package(rom_zip=None, local_ai=None):
         names = z.namelist()
         assert len(names) == len(set(names)), "duplicate archive entries"
         assert "mods/voxel_frlg/manifest.json" in names
-        if local_ai:
+        if local_ai or remote_ai:
             assert "mods/nvidia_fakemon/local_llm.lua" in names and "mods/nim_npc_chat/text_route.lua" in names
         assert not any(n.lower().endswith((".gba", ".gb", ".gbc", ".sav")) for n in names)
     # Use loose game.love (runtime still marks it fused), so the existing NX
@@ -122,6 +132,8 @@ def package(rom_zip=None, local_ai=None):
             if link.is_symlink() or link.exists():
                 link.unlink()
             link.symlink_to(source.resolve())
+    if remote_ai:
+        (dest / "ai-server.txt").write_text(REMOTE_SERVER + "\n")
     # The installer copies only files on this explicit list, never existing saves.
     files = [p for p in (ROOT / "dist/sd").rglob("*") if p.is_file()]
     if not local_ai:
@@ -135,6 +147,8 @@ if __name__ == "__main__":
     parser.add_argument("--leafgreen-zip", type=pathlib.Path)
     parser.add_argument("--local-ai", type=pathlib.Path, metavar="NRO",
                         help="NRO from offline/build-linked.sh (image + text models linked)")
+    parser.add_argument("--remote-ai", type=pathlib.Path, metavar="NRO",
+                        help="NRO from offline/build-remote.sh (models on the PC, ns2ai.py)")
     parser.add_argument("--image-model", type=pathlib.Path, help="form-sprites-q8_0.gguf")
     parser.add_argument("--text-model", type=pathlib.Path, help="Qwen3.5 0.8B Q4_K_M GGUF")
     args = parser.parse_args()
@@ -144,4 +158,6 @@ if __name__ == "__main__":
             parser.error("--local-ai needs --image-model and --text-model")
         local_ai = {"nro": args.local_ai, "form-sprites-q8_0.gguf": args.image_model,
                     "qwen3.5-0.8b-q4_k_m.gguf": args.text_model}
-    package(args.leafgreen_zip, local_ai)
+    if args.remote_ai and local_ai:
+        parser.error("choose --local-ai or --remote-ai")
+    package(args.leafgreen_zip, local_ai, args.remote_ai)

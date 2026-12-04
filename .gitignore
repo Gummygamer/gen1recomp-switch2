@@ -13,3 +13,4 @@ __pycache__/
 # Never commit game ROMs or archives
 *.gba
 *.zip
+offline/ai-server/logs/

@@ -1,4 +1,17 @@
-# Include at the end of LOVE's CMakeLists when enabling local image inference.
+# Include at the end of LOVE's CMakeLists when enabling the AI bridges.
+# NS2_AI_REMOTE: ns2text/ns2image are network clients of the PC gateway
+# (native_remote.cpp, ai-server/ns2ai.py); no model code is linked.
+if(NS2_AI_REMOTE)
+  target_sources(${LOVE_LIB_NAME} PRIVATE "${NS2_OFFLINE_SOURCE}/native_remote.cpp")
+  target_include_directories(${LOVE_LIB_NAME} PRIVATE "${NS2_OFFLINE_SOURCE}")
+  if(TARGET ${LOVE_EXE_NAME})
+    target_link_options(${LOVE_EXE_NAME} PRIVATE
+      "-Wl,--wrap=svcBreak" "-Wl,--wrap=diagAbortWithResult"
+      "-Wl,--wrap=fatalThrow" "-Wl,--wrap=svcExitProcess")
+  endif()
+  return()
+endif()
+# On-device models (build-linked.sh):
 # NS2_IMAGE_SOURCE: pinned stable-diffusion.cpp checkout.
 # NS2_OFFLINE_SOURCE: this directory.
 # NS2_TEXT_SOURCE / NS2_TEXT_BUILD: pinned Dory llama.cpp fork and its
@@ -50,3 +63,11 @@ set_source_files_properties("${NS2_OFFLINE_SOURCE}/native_text.cpp" PROPERTIES
   COMPILE_DEFINITIONS "GGML_MAX_NAME=160;NS2_GPU_BUILD=\"${NS2_GPU_BUILD}\""
   INCLUDE_DIRECTORIES "${NS2_TEXT_SOURCE}/include;${NS2_IMAGE_SOURCE}/ggml/include")
 target_link_libraries(${LOVE_LIB_NAME} "${NS2_TEXT_BUILD}/build/src/libllama.a" stable-diffusion)
+# Crash reporting (native_crash.h): every way libounce, OunceVK and the
+# libraries close the process (svcBreak, diagAbortWithResult, fatalThrow,
+# svcExitProcess) is routed through a logging wrapper first.
+if(TARGET ${LOVE_EXE_NAME})
+  target_link_options(${LOVE_EXE_NAME} PRIVATE
+    "-Wl,--wrap=svcBreak" "-Wl,--wrap=diagAbortWithResult"
+    "-Wl,--wrap=fatalThrow" "-Wl,--wrap=svcExitProcess")
+endif()

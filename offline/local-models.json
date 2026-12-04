@@ -32,5 +32,18 @@
     "settings": "ChatML with an empty think block (thinking off), GBNF schema grammar for Fakemon metadata with base species limited to the running game's species",
     "replaced": "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF Q5_K_M (sha256 96080be4...): its first GPU request crashed the Switch 2 with a system error (2026-11-27) and it is too slow on the CPU"
   },
-  "residency": "One model at a time (native_model_slot.h, generated from the proved Policy.bend): the image model evicts the text model."
+  "residency": "One model at a time (native_model_slot.h, generated from the proved Policy.bend): the image model evicts the text model.",
+  "placement": "2026-12-04: both models run on the PC (ai-server/ns2ai.py, CUDA) and the console calls them over the offline hotspot (native_remote.cpp). The on-device entries below remain the recipe of record for the files.",
+  "pc_text": {
+    "file": "NVIDIA-Nemotron-Labs-Dory1.0-4B-Q5_K_M.gguf",
+    "repository": "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF",
+    "sha256_prefix": "96080be4",
+    "engine": "Dory llama.cpp fork llama-server (CUDA), 1 loop, ctx 4096",
+    "settings": "Dory ChatML, thinking off for the mods (empty think block), on for Rillwright; penalties 1.1/64, top-k 40, top-p, temperature as on the console"
+  },
+  "pc_image": {
+    "file": "form-sprites-q8_0.gguf",
+    "engine": "stable-diffusion.cpp 532d2c15 sd-server (CUDA, weights on the GPU)",
+    "recipe_check": "STATUS.txt 2026-12-04: LCM merge kept over no-LCM DreamShaper8+pksp768 f16"
+  }
 }
