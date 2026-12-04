@@ -60,6 +60,14 @@ def main():
     ftp.connect(a.host, a.port, timeout=30)
     ftp.login()
     ftp.voidcmd("TYPE I")
+    # The FTP root must be the SD card root: the runtime is already installed
+    # there. Otherwise uploads would build a second tree the console never reads.
+    try:
+        remote_size(ftp, "/switch/gen1recomp/gen1recomp.nro")
+    except ftplib.error_perm as e:
+        raise SystemExit(f"/switch/gen1recomp/gen1recomp.nro not found over FTP ({e}); "
+                         f"the FTP root is not the SD card root. Nothing was uploaded.\n"
+                         f"Top level: {ftp.nlst('/')}")
     for rel in a.paths:
         local = ROOT / rel
         digest, size = sha256(local), local.stat().st_size
@@ -78,11 +86,20 @@ def main():
         got = remote_size(ftp, staging)
         if got != size:
             raise SystemExit(f"{rel}: uploaded {got} of {size} bytes; old file left in place")
+        # Rename over the old file first, so a refusal leaves it in place; only
+        # if the server will not replace on rename, delete it and rename again.
         try:
-            ftp.delete(remote)
+            ftp.rename(staging, remote)
         except ftplib.error_perm:
-            pass  # first install
-        ftp.rename(staging, remote)
+            try:
+                ftp.delete(remote)
+            except ftplib.error_perm:
+                pass  # first install
+            try:
+                ftp.rename(staging, remote)
+            except ftplib.error_perm as e:
+                raise SystemExit(f"{rel}: rename refused ({e}); the new file is at {staging} "
+                                 f"and the old one was removed: rename it by hand")
         if remote_size(ftp, remote) != size:
             raise SystemExit(f"{rel}: size check after rename failed")
         record[rel] = digest
